@@ -1,26 +1,75 @@
 # TrialFlow
 
-Projecte per a BitsxLaMarató 2026, impulsat pel repte de la Unitat de Memòria de Sant Pau. L’objectiu és ajudar els equips a coordinar assaigs clínics i reprogramar visites quan hi ha incidències, respectant el protocol i la disponibilitat de participants i recursos.
+Projecte per a BitsxLaMarató 2026, impulsat pel repte de la Unitat de Memòria de Sant Pau. TrialFlow ajuda l’equip a coordinar assaigs clínics: segueix l’estat de cada participant, programa les visites dins les finestres del protocol i proposa reprogramacions quan hi ha incidències, sempre amb validació humana.
 
-El repositori conté l’estructura inicial. Encara no hi ha cap aplicació executable.
+Totes les dades són sintètiques. El prototip no és apte per a decisions clíniques.
 
-## On treballar
+## Què fa
 
-| Directori | Contingut previst |
+- **Tauler de coordinació.** Mostra el recorregut de cada participant sobre el calendari de l’estudi, les alertes prioritzades, les properes jornades i l’ocupació dels recursos.
+- **Planificació.** Genera agendes completes que compleixen les regles R01–R12 del protocol amb un model de restriccions (OR-Tools CP-SAT). Compara diverses estratègies (equilibrada, menys dies presencials, primera data i mínims canvis) i deixa validar o rebutjar cada proposta.
+- **Incidències.** Registra absències de recursos, cancel·lacions, endarreriments d’informes i canvis de disponibilitat (escenaris E01–E06 i incidències noves). En mesura l’impacte i calcula alternatives que es poden aprovar, escalar o descartar. Quan no hi ha solució, explica per què.
+- **Capacitat i recursos.** Compara la demanda amb l’oferta de cada grup de recursos i avisa del risc de saturació. Cada secció confirma la disponibilitat dels seus recursos (E08).
+- **Portal del participant.** Mostra la propera visita en un llenguatge planer i permet confirmar l’assistència i demanar un canvi (E10).
+- **Registre de visita.** Ofereix plantilles per professional, la revisió dels efectes adversos actius, la medicació i les puntuacions prèvies, i un esborrany del curs clínic per revisar i validar.
+
+Els rols es simulen des del selector «Veure com a» de la barra superior: coordinació, responsable de secció, professional i participant.
+
+## Posada en marxa
+
+Cal tenir [uv](https://docs.astral.sh/uv/) i Node.js 20 o posterior. Les dades sintètiques s’han de trobar a `PROJECT_CONTEXT/02_Dades/`; també es pot indicar una altra carpeta amb `TRIALFLOW_DATA_DIR`.
+
+```bash
+# API (http://localhost:8000)
+cd backend
+uv sync
+uv run uvicorn main:app --reload --port 8000
+
+# Interfície web (http://localhost:3000)
+cd frontend
+npm install
+npm run dev
+```
+
+La primera vegada que s’engega, l’API importa les dades i crea `backend/data/trialflow.db`. Per tornar a començar de zero:
+
+```bash
+cd backend && uv run python ../scripts/import_data.py
+```
+
+### Recorregut de demostració
+
+1. Al tauler, prem **Planificar** i calcula les alternatives per als 10 participants. Revisa-les i valida la que prefereixis.
+2. A **Incidències**, registra un escenari (per exemple, E01: RM no disponible) i calcula alternatives. Compara-les i aprova’n una.
+3. Abans de provar un altre escenari, torna al pla validat amb **Simulació** al peu del tauler.
+4. Canvia a «Participant P001» per veure el portal i demanar un canvi de cita. Després gestiona la sol·licitud des de coordinació.
+
+## Proves
+
+```bash
+cd backend && uv run pytest ../tests -q
+```
+
+Les proves recorren el flux complet: pla base vàlid, escenaris E01, E02 i E04–E06, registre de visita i sol·licitud del participant.
+
+## Estructura
+
+| Directori | Contingut |
 | --- | --- |
-| `frontend/app/` | Rutes, pàgines i navegació |
-| `frontend/components/` | Components visuals compartits |
-| `frontend/features/` | Tauler de control, calendari, participants i incidències |
-| `frontend/hooks/`, `frontend/lib/`, `frontend/types/` | Hooks, client de l’API, utilitats i tipus compartits |
-| `backend/api/` | Rutes de l’API |
-| `backend/models/`, `backend/database/` | Models de dades i persistència |
-| `backend/services/` | Coordinació de les operacions i validació dels canvis |
-| `backend/planner/` | Planificació de visites, restriccions i detecció de conflictes |
-| `backend/ai/` | Integració amb l’API d’IA i explicació de les propostes |
-| `scripts/` | Importació de dades sintètiques i automatitzacions |
+| `frontend/app/` | Pàgines de la interfície (App Router de Next.js) |
+| `frontend/components/` | Estructura de l’aplicació i components visuals compartits |
+| `frontend/features/` | Peces de cada mòdul: tauler, planificació, incidències, participants, visita i portal |
+| `frontend/lib/`, `frontend/types/` | Client de l’API, format de dates en català, etiquetes i tipus |
+| `backend/api/` | Rutes de l’API (FastAPI) |
+| `backend/database/` | Persistència en SQLite |
+| `backend/planner/` | Model de restriccions, diagnòstic d’inviabilitat i validador independent de regles |
+| `backend/services/` | Importació, planificació, incidències, capacitat, alertes i registre de visites |
+| `backend/protocols/` | Regles i plantilles de cada protocol, en format JSON |
+| `backend/ai/` | Integració amb l’API d’IA (vegeu `docs/ia.md`) |
+| `scripts/` | Importació de dades sintètiques |
 | `tests/` | Proves automatitzades |
-| `docs/` | Contractes de l’API i documentació tècnica |
+| `docs/` | Contracte de l’API i notes tècniques |
 
-La interfície i les comunicacions han d’estar en català (`ca-ES`). El fus horari de referència és `Europe/Madrid`.
+La interfície i les comunicacions estan en català (`ca-ES`). El fus horari de referència és `Europe/Madrid`.
 
-El fitxer `.env.example` recull les variables previstes. Mantén les credencials al servidor i fora del repositori.
+El fitxer `.env.example` recull les variables d’entorn. Mantén les credencials al servidor i fora del repositori.

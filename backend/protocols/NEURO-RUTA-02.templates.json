@@ -1,0 +1,69 @@
+{
+  "study_id": "NEURO-RUTA-02",
+  "rols": {
+    "neurologia": { "nom": "Neurologia", "activitats": ["A01", "A02", "A08", "A10"] },
+    "infermeria": { "nom": "Infermeria", "activitats": ["A03", "A09"] },
+    "neuropsicologia": { "nom": "Neuropsicologia", "activitats": ["A04"] },
+    "imatge": { "nom": "Imatge", "activitats": ["A05", "A06", "A07"] }
+  },
+  "activitats": {
+    "A01": [
+      { "id": "consentiment_signat", "etiqueta": "Consentiment informat signat", "tipus": "boolea", "obligatori": true },
+      { "id": "versio_document", "etiqueta": "Versió del document de consentiment", "tipus": "text", "obligatori": true, "ajuda": "Tal com consta al full signat" },
+      { "id": "observacions_consentiment", "etiqueta": "Observacions", "tipus": "text_llarg" }
+    ],
+    "A02": [
+      { "id": "situacio_clinica", "etiqueta": "Situació clínica", "tipus": "text_llarg", "obligatori": true },
+      { "id": "revisio_ae", "etiqueta": "Revisió d'esdeveniments adversos", "tipus": "revisio_ae", "obligatori": true, "des_de_visita": "B", "ajuda": "Els AE actius de visites anteriors s'han de revisar un per un" },
+      { "id": "nous_ae", "etiqueta": "Nous esdeveniments adversos", "tipus": "llista_ae" },
+      { "id": "revisio_conmed", "etiqueta": "Medicació concomitant", "tipus": "revisio_conmed", "obligatori": true, "des_de_visita": "B" },
+      { "id": "exploracio", "etiqueta": "Exploració neurològica", "tipus": "text_llarg" }
+    ],
+    "A03": [
+      { "id": "ta_sistolica", "etiqueta": "Pressió arterial sistòlica", "tipus": "nombre", "unitat": "mmHg", "obligatori": true, "min": 60, "max": 250 },
+      { "id": "ta_diastolica", "etiqueta": "Pressió arterial diastòlica", "tipus": "nombre", "unitat": "mmHg", "obligatori": true, "min": 30, "max": 150 },
+      { "id": "fc", "etiqueta": "Freqüència cardíaca", "tipus": "nombre", "unitat": "bpm", "obligatori": true, "min": 30, "max": 200 },
+      { "id": "temperatura", "etiqueta": "Temperatura", "tipus": "nombre", "unitat": "°C", "min": 34, "max": 42, "decimals": 1 },
+      { "id": "pes", "etiqueta": "Pes", "tipus": "nombre", "unitat": "kg", "min": 30, "max": 200, "decimals": 1 },
+      { "id": "extraccio_feta", "etiqueta": "Extracció realitzada", "tipus": "boolea", "obligatori": true },
+      { "id": "hora_extraccio", "etiqueta": "Hora de l'extracció", "tipus": "hora", "condicio": "extraccio_feta" },
+      { "id": "incidencies_infermeria", "etiqueta": "Incidències", "tipus": "text_llarg" }
+    ],
+    "A04": [
+      { "id": "puntuacio_cognitiva", "etiqueta": "Puntuació cognitiva sintètica", "tipus": "nombre", "unitat": "punts (0–30)", "obligatori": true, "min": 0, "max": 30 },
+      { "id": "escala_funcional", "etiqueta": "Escala funcional sintètica", "tipus": "nombre", "unitat": "punts (0–18)", "min": 0, "max": 18 },
+      { "id": "acompanyant_present", "etiqueta": "Acompanyant present a l'avaluació", "tipus": "boolea", "si_participant": "acompanyant_nps" },
+      { "id": "observacions_nps", "etiqueta": "Observacions de l'avaluació", "tipus": "text_llarg" }
+    ],
+    "A05": [
+      { "id": "rm_feta", "etiqueta": "RM realitzada", "tipus": "boolea", "obligatori": true },
+      { "id": "incidencies_rm", "etiqueta": "Incidències de la prova", "tipus": "text_llarg" }
+    ],
+    "A06": [
+      { "id": "pet_amiloide_fet", "etiqueta": "PET amiloide realitzat", "tipus": "boolea", "obligatori": true },
+      { "id": "hora_injeccio_amiloide", "etiqueta": "Hora d'administració del radiotraçador", "tipus": "hora" },
+      { "id": "incidencies_pet_amiloide", "etiqueta": "Incidències de la prova", "tipus": "text_llarg" }
+    ],
+    "A07": [
+      { "id": "pet_tau_fet", "etiqueta": "PET tau realitzat", "tipus": "boolea", "obligatori": true },
+      { "id": "hora_injeccio_tau", "etiqueta": "Hora d'administració del radiotraçador", "tipus": "hora" },
+      { "id": "incidencies_pet_tau", "etiqueta": "Incidències de la prova", "tipus": "text_llarg" }
+    ],
+    "A08": [
+      { "id": "resultats_revisats", "etiqueta": "Resultats revisats", "tipus": "revisio_resultats", "obligatori": true },
+      { "id": "decisio", "etiqueta": "Decisió (simulada)", "tipus": "opcions", "obligatori": true, "opcions": ["Pot continuar (simulat)", "No pot continuar (simulat)", "Pendent de més informació"] },
+      { "id": "observacions_validacio", "etiqueta": "Observacions", "tipus": "text_llarg" }
+    ],
+    "A09": [
+      { "id": "hora_inici_admin", "etiqueta": "Hora d'inici", "tipus": "hora", "obligatori": true },
+      { "id": "hora_fi_admin", "etiqueta": "Hora de finalització de l'observació", "tipus": "hora", "obligatori": true },
+      { "id": "observacio_completa", "etiqueta": "Observació completada sense incidències", "tipus": "boolea", "obligatori": true },
+      { "id": "incidencies_admin", "etiqueta": "Incidències", "tipus": "text_llarg", "ajuda": "Sense dosi ni pauta clínica real: activitat logística simulada" }
+    ],
+    "A10": [
+      { "id": "activitats_revisades", "etiqueta": "Totes les activitats de la visita revisades", "tipus": "boolea", "obligatori": true },
+      { "id": "propera_visita_informada", "etiqueta": "Propera visita comunicada al participant", "tipus": "boolea", "obligatori": true },
+      { "id": "observacions_tancament", "etiqueta": "Observacions de tancament", "tipus": "text_llarg" }
+    ]
+  }
+}

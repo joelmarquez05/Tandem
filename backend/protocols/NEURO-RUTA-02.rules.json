@@ -1,0 +1,33 @@
+{
+  "study_id": "NEURO-RUTA-02",
+  "version": "2.1",
+  "nom": "NEURO-RUTA 02",
+  "descripcio": "Assaig fictici amb un anticòs antiamiloide, de 24 setmanes. Material sintètic, no apte per a ús clínic.",
+  "anchor": "D0",
+  "parametres": {
+    "marge_recurs_min": 10,
+    "trasllat_min": { "mateix_edifici": 5, "diferent_edifici": 15 },
+    "hora_informe": "08:00"
+  },
+  "informes": {
+    "A03": { "dies": 2, "nom": "Resultat analític" },
+    "A05": { "dies": 1, "nom": "Informe RM" },
+    "A06": { "dies": 1, "nom": "Informe PET amiloide" }
+  },
+  "descans_posterior_min": { "A04": 15 },
+  "activacio_condicional": {
+    "A07": { "requereix": ["accepta_tau", "elegible_tau"], "descripcio": "Només si el participant és elegible i l'accepta" }
+  },
+  "restriccions": [
+    { "regla": "R01", "tipus": "primera_de_visita", "activitat": "A01", "visites": ["S"] },
+    { "regla": "R02", "tipus": "dia_exacte_ancora", "activitat": "A09", "visites": ["B"] },
+    { "regla": "R03", "tipus": "precedencia", "abans": "A03", "despres": "A02", "visites": "*" },
+    { "regla": "R03", "tipus": "precedencia", "abans": "A02", "despres": "A08", "visites": "*" },
+    { "regla": "R03", "tipus": "ultima_de_visita", "activitat": "A10", "visites": "*" },
+    { "regla": "R04", "tipus": "despres_informe", "activitat": "A08", "requereix": ["A03", "A05", "A06"], "visites": ["S"] },
+    { "regla": "R05", "tipus": "precedencia", "abans": "A08", "despres": "A09", "visites": "*" },
+    { "regla": "R05", "tipus": "despres_informe", "activitat": "A08", "requereix": ["A05"], "visites": ["W8", "W16"] },
+    { "regla": "R06", "tipus": "dies_diferents", "activitats": ["A06", "A07"], "visites": "*" },
+    { "regla": "R12", "tipus": "visites_sequencials" }
+  ]
+}

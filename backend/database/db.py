@@ -1,0 +1,109 @@
+"""Persistència en SQLite com a col·leccions de documents JSON.
+
+El volum de dades és petit (un estudi, desenes de participants, milers de franges),
+de manera que un magatzem documental simple és suficient i fàcil de migrar.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import threading
+from pathlib import Path
+from typing import Any, Iterable
+
+from config import DATABASE_PATH
+
+_lock = threading.RLock()
+_conn: sqlite3.Connection | None = None
+
+
+def connect(path: Path = DATABASE_PATH) -> sqlite3.Connection:
+    global _conn
+    with _lock:
+        if _conn is None:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            _conn = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
+            _conn.execute("PRAGMA journal_mode=WAL")
+            _conn.execute(
+                "CREATE TABLE IF NOT EXISTS docs ("
+                " collection TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL,"
+                " PRIMARY KEY (collection, id))"
+            )
+            _conn.execute("CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        return _conn
+
+
+def put(collection: str, doc_id: str, data: dict[str, Any]) -> None:
+    with _lock:
+        connect().execute(
+            "INSERT INTO docs (collection, id, data) VALUES (?, ?, ?)"
+            " ON CONFLICT(collection, id) DO UPDATE SET data = excluded.data",
+            (collection, doc_id, json.dumps(data, ensure_ascii=False)),
+        )
+
+
+def put_many(collection: str, items: Iterable[tuple[str, dict[str, Any]]]) -> None:
+    with _lock:
+        conn = connect()
+        conn.execute("BEGIN")
+        try:
+            conn.executemany(
+                "INSERT INTO docs (collection, id, data) VALUES (?, ?, ?)"
+                " ON CONFLICT(collection, id) DO UPDATE SET data = excluded.data",
+                [(collection, i, json.dumps(d, ensure_ascii=False)) for i, d in items],
+            )
+            conn.execute("COMMIT")
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+
+
+def get(collection: str, doc_id: str) -> dict[str, Any] | None:
+    with _lock:
+        row = connect().execute(
+            "SELECT data FROM docs WHERE collection = ? AND id = ?", (collection, doc_id)
+        ).fetchone()
+    return json.loads(row[0]) if row else None
+
+
+def all(collection: str) -> list[dict[str, Any]]:
+    with _lock:
+        rows = connect().execute(
+            "SELECT data FROM docs WHERE collection = ? ORDER BY id", (collection,)
+        ).fetchall()
+    return [json.loads(r[0]) for r in rows]
+
+
+def delete(collection: str, doc_id: str) -> None:
+    with _lock:
+        connect().execute("DELETE FROM docs WHERE collection = ? AND id = ?", (collection, doc_id))
+
+
+def clear(collection: str) -> None:
+    with _lock:
+        connect().execute("DELETE FROM docs WHERE collection = ?", (collection,))
+
+
+def kv_get(key: str, default: Any = None) -> Any:
+    with _lock:
+        row = connect().execute("SELECT value FROM kv WHERE key = ?", (key,)).fetchone()
+    return json.loads(row[0]) if row else default
+
+
+def kv_set(key: str, value: Any) -> None:
+    with _lock:
+        connect().execute(
+            "INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (key, json.dumps(value, ensure_ascii=False)),
+        )
+
+
+def collections_snapshot(names: list[str]) -> dict[str, list[dict[str, Any]]]:
+    return {name: all(name) for name in names}
+
+
+def restore_collections(snapshot: dict[str, list[dict[str, Any]]], id_field: str = "id") -> None:
+    for name, docs in snapshot.items():
+        clear(name)
+        put_many(name, [(d[id_field], d) for d in docs])

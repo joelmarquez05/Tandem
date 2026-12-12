@@ -1,1 +1,17 @@
 .idea/
+
+# Entorns i dependències
+.venv/
+__pycache__/
+*.pyc
+node_modules/
+.next/
+next-env.d.ts
+
+# Dades locals
+backend/data/
+*.db
+*.db-journal
+.env
+.env.local
+*.tsbuildinfo
