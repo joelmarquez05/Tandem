@@ -8,6 +8,7 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 
 from ai.integration import router as ai_router
+from api.auth_routes import router as auth_router
 from api.routes import router
 from config import ACTIVE_STUDY, CORS_ORIGINS, DEFAULT_STUDY, STUDIES
 from database import db
@@ -15,6 +16,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from services import auth
 
 
 @asynccontextmanager
@@ -42,22 +44,36 @@ async def invalid_request(request: Request, exc: RequestValidationError):
     )
 
 
+# Rutes que no demanen sessió
+PUBLIC_PATHS = {"/api/auth/login", "/api/auth/comptes-demo"}
+
+
 @app.middleware("http")
 async def select_study(request: Request, call_next):
+    path = request.url.path
+    user = None
+    if path.startswith("/api/") and path not in PUBLIC_PATHS:
+        # La identitat surt de la sessió; les capçaleres del navegador no hi poden influir.
+        user = auth.user_for_token(auth.bearer(request.headers.get("authorization")))
+        if not user:
+            return JSONResponse({"detail": "La sessió no és vàlida o ha caducat. Torna a iniciar la sessió."}, 401)
+    role = user["rol"] if user else None
     key = request.headers.get("X-Estudi", DEFAULT_STUDY)
+    if role == "participant":
+        # Cada participant només veu el seu estudi
+        key = user.get("estudi") or DEFAULT_STUDY
     if key not in STUDIES:
         return JSONResponse({"detail": "Estudi desconegut."}, 404)
-    path = request.url.path
-    role = request.headers.get("X-Rol", "coordinacio")
-    if role == "participant" and path.startswith("/api/"):
-        allowed = path.startswith("/api/portal/") or (
+    if role == "participant" and not path.startswith("/api/auth/"):
+        allowed = path.startswith("/api/portal/") or path == "/api/notificacions" or (
             request.method == "POST"
             and (
                 path == "/api/sollicituds"
                 or (path.startswith("/api/cites/") and path.endswith("/confirmar"))
+                or (path.startswith("/api/notificacions/") and path.endswith("/llegida"))
             )
         )
-        if not allowed or not request.headers.get("X-Participant"):
+        if not allowed:
             return JSONResponse({"detail": "Aquest rol només té accés al portal."}, 403)
     if path.startswith("/api/ai/") and role != "coordinacio":
         return JSONResponse({"detail": "Accés restringit a coordinació."}, 403)
@@ -74,9 +90,11 @@ async def select_study(request: Request, call_next):
     ):
         return JSONResponse({"detail": "Origen o format de la petició no admès."}, 403)
     token = ACTIVE_STUDY.set(key)
+    user_token = auth.CURRENT_USER.set(user)
     try:
         return await call_next(request)
     finally:
+        auth.CURRENT_USER.reset(user_token)
         ACTIVE_STUDY.reset(token)
 
 
@@ -91,6 +109,7 @@ def catalog():
 app.add_middleware(
     CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["*"], allow_headers=["*"]
 )
+app.include_router(auth_router)
 app.include_router(router)
 app.include_router(ai_router)
 

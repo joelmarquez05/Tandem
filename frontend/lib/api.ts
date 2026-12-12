@@ -1,7 +1,7 @@
 "use client";
 
 import useSWR, { mutate as globalMutate, type SWRConfiguration } from "swr";
-import { identitatActual } from "@/lib/rol";
+import { esborrarSessio, sessioActual } from "@/lib/sessio";
 
 export const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
@@ -19,22 +19,18 @@ export class ApiError extends Error {
   }
 }
 
-export function headers(
-  i = identitatActual(),
-  study = estudiActual(),
-): Record<string, string> {
-  const h: Record<string, string> = {
-    "Content-Type": "application/json",
-    "X-Rol": i.rol,
-    "X-Actor": encodeURIComponent(i.nom),
-  };
-  if (i.seccio) h["X-Seccio"] = encodeURIComponent(i.seccio);
+/** Capçaleres de cada petició: la sessió identifica qui la fa; l'estudi, on treballa. */
+export function headers(study = estudiActual()): Record<string, string> {
+  const h: Record<string, string> = { "Content-Type": "application/json" };
+  const sessio = sessioActual();
+  if (sessio) h.Authorization = `Bearer ${sessio.token}`;
   if (study) h["X-Estudi"] = study;
-  if (i.participant_id) h["X-Participant"] = i.participant_id;
   return h;
 }
 
 async function handle<T>(res: Response): Promise<T> {
+  // La sessió ha caducat o s'ha tancat en un altre lloc: es torna a la pantalla d'accés.
+  if (res.status === 401) esborrarSessio("caducada");
   if (!res.ok) {
     let msg = `Error ${res.status}`;
     try {
@@ -89,11 +85,11 @@ export async function apiSend<T>(
 
 /** Lectura amb SWR. La clau inclou el rol perquè la resposta depèn de qui la demana. */
 export function useApi<T>(path: string | null, config?: SWRConfiguration<T>) {
-  const i = identitatActual();
+  const usuari = sessioActual()?.usuari.usuari;
   const study = estudiActual();
   return useSWR<T>(
-    path ? [path, i.id, study] : null,
-    ([p]: [string]) => apiGet<T>(p, headers(i, study)),
+    path && usuari ? [path, usuari, study] : null,
+    ([p]: [string]) => apiGet<T>(p, headers(study)),
     { revalidateOnFocus: true, keepPreviousData: false, ...config },
   );
 }
@@ -101,4 +97,9 @@ export function useApi<T>(path: string | null, config?: SWRConfiguration<T>) {
 /** Revalida totes les lectures després d'un canvi: l'estat és molt interconnectat. */
 export function refrescarTot() {
   return globalMutate(() => true, undefined, { revalidate: true });
+}
+
+/** Buida la memòria de lectures, per exemple en tancar la sessió. */
+export function buidarMemoria() {
+  return globalMutate(() => true, undefined, { revalidate: false });
 }

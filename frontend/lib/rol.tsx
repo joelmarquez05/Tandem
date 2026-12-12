@@ -1,9 +1,10 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from "react";
+import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
+import { sessioActual, subscriureSessio, type Sessio, type Usuari } from "@/lib/sessio";
 import type { Rol } from "@/types/api";
 
-/** Identitat simulada per a la demostració. En un desplegament real vindria de l'autenticació. */
+/** Qui fa servir l'aplicació, segons la sessió iniciada. */
 export interface Identitat {
   id: string;
   rol: Rol;
@@ -14,59 +15,59 @@ export interface Identitat {
   professional_rol?: "neurologia" | "infermeria" | "neuropsicologia" | "imatge";
 }
 
-export const IDENTITATS: Identitat[] = [
-  { id: "coord", rol: "coordinacio", nom: "Coordinació d'assaigs", descripcio: "Visió global, validació de propostes i incidències" },
-  { id: "nps", rol: "seccio", nom: "Responsable de Neuropsicologia", descripcio: "Disponibilitat dels recursos de la secció", seccio: "Neuropsicologia" },
-  { id: "img", rol: "seccio", nom: "Responsable d'Imatge", descripcio: "Disponibilitat de RM i PET", seccio: "Imatge" },
-  { id: "neu", rol: "professional", nom: "Neuròleg/a de l'estudi", descripcio: "Agenda pròpia i registre de visites", seccio: "Neurologia", professional_rol: "neurologia" },
-  { id: "inf", rol: "professional", nom: "Infermeria de l'estudi", descripcio: "Agenda pròpia i registre de visites", seccio: "Infermeria", professional_rol: "infermeria" },
-  { id: "p001", rol: "participant", nom: "Participant P001", descripcio: "Portal del participant i la família", participant_id: "P001" },
-];
+/** pendent: encara no s'ha llegit la sessió del navegador (primer pintat). */
+export type EstatAcces = "pendent" | "anonim" | "autenticat";
 
 interface RolCtx {
-  identitat: Identitat;
-  canviar: (id: string) => void;
+  estat: EstatAcces;
+  identitat: Identitat | null;
 }
 
 const Ctx = createContext<RolCtx | null>(null);
-const KEY = "trialflow.identitat";
 
-const oients = new Set<() => void>();
-function subscriure(cb: () => void) {
-  oients.add(cb);
-  window.addEventListener("storage", cb);
-  return () => {
-    oients.delete(cb);
-    window.removeEventListener("storage", cb);
+function aIdentitat(u: Usuari): Identitat {
+  return {
+    id: u.usuari,
+    rol: u.rol,
+    nom: u.nom,
+    descripcio: u.descripcio,
+    seccio: u.seccio,
+    participant_id: u.participant_id,
+    professional_rol: u.professional_rol,
   };
 }
-function llegir(): string {
-  const saved = window.localStorage.getItem(KEY);
-  return saved && IDENTITATS.some((i) => i.id === saved) ? saved : "coord";
-}
+
+const PENDENT = "pendent" as const;
+const llegir = (): Sessio | null | typeof PENDENT => sessioActual();
+const alServidor = (): Sessio | null | typeof PENDENT => PENDENT;
 
 export function RolProvider({ children }: { children: React.ReactNode }) {
-  // La identitat triada es guarda al navegador; al servidor sempre comencem com a coordinació.
-  const id = useSyncExternalStore(subscriure, llegir, () => "coord");
-  const canviar = useCallback((nou: string) => {
-    window.localStorage.setItem(KEY, nou);
-    oients.forEach((f) => f());
-  }, []);
-  const identitat = IDENTITATS.find((i) => i.id === id) ?? IDENTITATS[0];
-  const value = useMemo(() => ({ identitat, canviar }), [identitat, canviar]);
+  // Al servidor no hi ha sessió: el primer pintat del client queda «pendent» fins que es llegeix.
+  const sessio = useSyncExternalStore(subscriureSessio, llegir, alServidor);
+  const value = useMemo<RolCtx>(() => {
+    if (sessio === PENDENT) return { estat: "pendent", identitat: null };
+    if (!sessio) return { estat: "anonim", identitat: null };
+    return { estat: "autenticat", identitat: aIdentitat(sessio.usuari) };
+  }, [sessio]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
-export function useIdentitat(): RolCtx {
+/** Estat de l'accés, per a l'estructura de l'aplicació. */
+export function useAcces(): RolCtx {
   const ctx = useContext(Ctx);
-  if (!ctx) throw new Error("useIdentitat fora de RolProvider");
+  if (!ctx) throw new Error("useAcces fora de RolProvider");
   return ctx;
 }
 
-let actual: Identitat = IDENTITATS[0];
-export function setIdentitatActual(i: Identitat) {
-  actual = i;
+/** Identitat de la sessió. Només es fa servir dins de pantalles que requereixen sessió. */
+export function useIdentitat(): { identitat: Identitat } {
+  const { identitat } = useAcces();
+  if (!identitat) throw new Error("useIdentitat sense sessió iniciada");
+  return { identitat };
 }
-export function identitatActual(): Identitat {
-  return actual;
+
+/** Identitat de la sessió fora de React (per al client de l'API). */
+export function identitatActual(): Identitat | null {
+  const s = sessioActual();
+  return s ? aIdentitat(s.usuari) : null;
 }

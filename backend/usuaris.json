@@ -1,0 +1,165 @@
+{
+  "usuaris": [
+    {
+      "usuari": "coordinacio",
+      "nom": "Coordinació d'assaigs",
+      "rol": "coordinacio",
+      "descripcio": "Visió global, planificació i validació de canvis",
+      "demo": true,
+      "actiu": true,
+      "hash": "scrypt$16384$8$1$f130cad317a63f7859f56ebf14376dad$3a545dbf58c215d2884a3b411af6def59a86b940e852be32e9f839fede715373"
+    },
+    {
+      "usuari": "neuropsicologia",
+      "nom": "Responsable de Neuropsicologia",
+      "rol": "seccio",
+      "seccio": "Neuropsicologia",
+      "descripcio": "Disponibilitat dels recursos de la secció",
+      "demo": true,
+      "actiu": true,
+      "hash": "scrypt$16384$8$1$c7cabbfd85232b76bdc234aa73fb0f16$56266a5f3b1b586ad85e7c27d7f3c2d1de19a37f04588233776a44e7926cabe4"
+    },
+    {
+      "usuari": "imatge",
+      "nom": "Responsable d'Imatge",
+      "rol": "seccio",
+      "seccio": "Imatge",
+      "descripcio": "Disponibilitat de RM i PET",
+      "demo": true,
+      "actiu": true,
+      "hash": "scrypt$16384$8$1$59f40608a27a7b08c5528ff90b535550$0f567cdf244dc2d2d180c380acd0f1b39bf991ae3751c316fb7976bf957f9378"
+    },
+    {
+      "usuari": "neurologia",
+      "nom": "Neuròleg/a de l'estudi",
+      "rol": "professional",
+      "seccio": "Neurologia",
+      "professional_rol": "neurologia",
+      "descripcio": "Agenda pròpia i registre de visites",
+      "demo": true,
+      "actiu": true,
+      "hash": "scrypt$16384$8$1$bcfe964026562cf1283af6f72a86898c$e6386ad14189c0c3ae1cb29c33cb98f2f324893cd7cf4e91c19c96d2e42f8387"
+    },
+    {
+      "usuari": "infermeria",
+      "nom": "Infermeria de l'estudi",
+      "rol": "professional",
+      "seccio": "Infermeria",
+      "professional_rol": "infermeria",
+      "descripcio": "Agenda pròpia i registre de visites",
+      "demo": true,
+      "actiu": true,
+      "hash": "scrypt$16384$8$1$3e84411930ed9c4d5580f7ebb2c3ffe7$d458ffa4d4090b88dfc730fe8114f0365b5e35f957142971c7b1336ef9e43274"
+    },
+    {
+      "usuari": "p001",
+      "nom": "Participant P001",
+      "rol": "participant",
+      "participant_id": "P001",
+      "estudi": "NEURO-RUTA-02",
+      "descripcio": "Portal del participant i la família",
+      "demo": true,
+      "actiu": true,
+      "hash": "scrypt$16384$8$1$a88086cb8c19e0f1f32d863a9df0b440$24744367d20eed9daa9998eb19518bac715382001bf6e3d14bbaffd890e6c2e9"
+    },
+    {
+      "usuari": "p002",
+      "nom": "Participant P002",
+      "rol": "participant",
+      "participant_id": "P002",
+      "estudi": "NEURO-RUTA-02",
+      "descripcio": "Portal del participant i la família",
+      "demo": false,
+      "actiu": true,
+      "hash": "scrypt$16384$8$1$fcb11da5ba903da181a9fd0c10880c43$3501d08576c59448b95e39f9fa4ab755be697f013b06b41663bcfe77c6ea0293"
+    },
+    {
+      "usuari": "p003",
+      "nom": "Participant P003",
+      "rol": "participant",
+      "participant_id": "P003",
+      "estudi": "NEURO-RUTA-02",
+      "descripcio": "Portal del participant i la família",
+      "demo": false,
+      "actiu": true,
+      "hash": "scrypt$16384$8$1$c468c4a4deb6c78094759dfdd2d926e6$76e24b4e536e680c73b5cde391713e9004ed4dcb0b68f266eb0e8e4aefac923f"
+    },
+    {
+      "usuari": "p004",
+      "nom": "Participant P004",
+      "rol": "participant",
+      "participant_id": "P004",
+      "estudi": "NEURO-RUTA-02",
+      "descripcio": "Portal del participant i la família",
+      "demo": false,
+      "actiu": true,
+      "hash": "scrypt$16384$8$1$806c38a090be779f3f1820278b0485ea$ed0b631a4069a0e5f17ffeac138c3681b7276c2ad35994a06e61014596f486f4"
+    },
+    {
+      "usuari": "p005",
+      "nom": "Participant P005",
+      "rol": "participant",
+      "participant_id": "P005",
+      "estudi": "NEURO-RUTA-02",
+      "descripcio": "Portal del participant i la família",
+      "demo": false,
+      "actiu": true,
+      "hash": "scrypt$16384$8$1$918b45f693f5cdcebaad478be0b4d152$ba4a3bbf90b7e723833fd317db460c5c8ceaba47dddab0a74be20927f910e065"
+    },
+    {
+      "usuari": "p006",
+      "nom": "Participant P006",
+      "rol": "participant",
+      "participant_id": "P006",
+      "estudi": "NEURO-RUTA-02",
+      "descripcio": "Portal del participant i la família",
+      "demo": false,
+      "actiu": true,
+      "hash": "scrypt$16384$8$1$cfc2b47e61fbb6f9afa482c83747972c$8138a9a8f1f2b62fddc6a16fb34b181062819ccc5965392f9f7928d876ab9473"
+    },
+    {
+      "usuari": "p007",
+      "nom": "Participant P007",
+      "rol": "participant",
+      "participant_id": "P007",
+      "estudi": "NEURO-RUTA-02",
+      "descripcio": "Portal del participant i la família",
+      "demo": false,
+      "actiu": true,
+      "hash": "scrypt$16384$8$1$7428f60c71a0a6aad12af5efa33fac46$a16b48ec106f4a4d30274eae0dd9ed74481a71441fa5cf8aacfa90b38356ad42"
+    },
+    {
+      "usuari": "p008",
+      "nom": "Participant P008",
+      "rol": "participant",
+      "participant_id": "P008",
+      "estudi": "NEURO-RUTA-02",
+      "descripcio": "Portal del participant i la família",
+      "demo": false,
+      "actiu": true,
+      "hash": "scrypt$16384$8$1$8a12577f92f0bc69302c4bb22c35f224$db3662707bfdf65fdb5738260bc2e4ce7f53fcdc1449320c7e1be1d2a845d2ab"
+    },
+    {
+      "usuari": "p009",
+      "nom": "Participant P009",
+      "rol": "participant",
+      "participant_id": "P009",
+      "estudi": "NEURO-RUTA-02",
+      "descripcio": "Portal del participant i la família",
+      "demo": false,
+      "actiu": true,
+      "hash": "scrypt$16384$8$1$362eb22bb24607b83bef401f9baa9cc1$a3ecd214fc5a5d39d0382fb665fa2e7821ff78b757a0a837a373bdfb592c2c7f"
+    },
+    {
+      "usuari": "p010",
+      "nom": "Participant P010",
+      "rol": "participant",
+      "participant_id": "P010",
+      "estudi": "NEURO-RUTA-02",
+      "descripcio": "Portal del participant i la família",
+      "demo": false,
+      "actiu": true,
+      "hash": "scrypt$16384$8$1$ce0805d42d10ed328228bc2e586316c6$fe7d56ba9ba293d24e5deae3ddf373f45e91a7423fb0a37e3fb8bd6bfc58f8f6"
+    }
+  ]
+}

@@ -4,14 +4,16 @@ import time
 
 import pytest
 from fastapi.testclient import TestClient
+from conftest import login
 from main import app
 
-DEMO = {"X-Estudi": "HORITZO-03", "X-Rol": "coordinacio"}
+DEMO = {"X-Estudi": "HORITZO-03"}
 
 
 @pytest.fixture(scope="module")
 def client():
     with TestClient(app) as c:
+        c.headers.update(login(c, "coordinacio"))
         yield c
 
 
@@ -29,13 +31,13 @@ def test_catalogue_and_roles(client):
         client.get("/api/estat", headers={"X-Estudi": "desconegut"}).status_code == 404
     )
     assert client.get("/api/participants/P002", headers=DEMO).status_code == 404
-    actor = {**DEMO, "X-Rol": "participant", "X-Participant": "P001"}
+    actor = {**DEMO, **login(client, "p001")}
     assert client.get("/api/portal/P001", headers=actor).status_code == 200
     for route in ("portal/P003", "ai/info", "participants", "estat"):
         assert client.get("/api/" + route, headers=actor).status_code == 403
     assert (
         client.get(
-            "/api/ai/info", headers={**DEMO, "X-Rol": "professional"}
+            "/api/ai/info", headers={**DEMO, **login(client, "neurologia")}
         ).status_code
         == 403
     )

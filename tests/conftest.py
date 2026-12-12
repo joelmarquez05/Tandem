@@ -12,6 +12,16 @@ os.environ["DATABASE_URL"] = "sqlite:///" + (Path(_sandbox.name) / "test.db").as
 os.environ["OPENAI_API_KEY"] = ""
 
 
+DEMO_PASSWORD = "tandem2027"
+
+
+def login(client, usuari: str, contrasenya: str = DEMO_PASSWORD) -> dict[str, str]:
+    """Inicia la sessió amb un compte de demostració i en retorna la capçalera."""
+    r = client.post("/api/auth/login", json={"usuari": usuari, "contrasenya": contrasenya})
+    assert r.status_code == 200, r.text
+    return {"Authorization": f"Bearer {r.json()['token']}"}
+
+
 def pytest_sessionfinish(session, exitstatus):
     if "database.db" in sys.modules:
         from database import db

@@ -4,18 +4,39 @@ Totes les rutes comencen per `/api`. Les dates i hores són locals (`Europe/Madr
 
 Els tipus de les respostes es descriuen a `frontend/types/api.ts`.
 
-## Identitat simulada
+## Sessió i identitat
 
-No hi ha autenticació. La interfície envia la identitat triada amb aquestes capçaleres:
+Totes les rutes de `/api` demanen una sessió iniciada, excepte `POST /api/auth/login` i `GET /api/auth/comptes-demo`. Sense sessió vàlida responen `401`.
 
-| Capçalera | Valors |
-| --- | --- |
-| `X-Rol` | `coordinacio`, `seccio`, `professional` o `participant` |
-| `X-Actor` | Nom que queda a l’historial (codificat com a URL) |
-| `X-Seccio` | Secció del responsable o professional, per exemple `Imatge` |
-| `X-Participant` | Codi del participant, per exemple `P001` |
+1. `POST /api/auth/login` amb `{usuari, contrasenya}` retorna `{token, expira, usuari}`.
+2. Cada petició envia `Authorization: Bearer <token>`.
+3. `POST /api/auth/sortir` tanca la sessió al servidor.
 
-Les accions que modifiquen dades comproven el rol i retornen `403` amb un missatge en català si no hi té permís.
+El servidor treu el rol, el nom, la secció i el participant de la sessió. No té en compte cap capçalera de rol que enviï el navegador. Les accions que modifiquen dades comproven el rol i retornen `403` amb un missatge en català si no hi té permís. Un participant només pot veure el seu portal, dins del seu estudi.
+
+| Mètode | Ruta | Descripció |
+| --- | --- | --- |
+| POST | `/auth/login` | Inicia la sessió. Després de 5 intents fallits, el compte es bloqueja 10 minuts (`429`) |
+| GET | `/auth/jo` | Compte de la sessió actual |
+| POST | `/auth/sortir` | Tanca la sessió |
+| GET | `/auth/comptes-demo` | Comptes de demostració i la seva contrasenya, si `TRIALFLOW_DEMO_ACCOUNTS` no és `0` |
+
+`X-Estudi` indica en quin estudi treballa el personal. Per als participants, el servidor fa servir sempre l'estudi del seu compte.
+
+### Comptes
+
+Els comptes són a `backend/usuaris.json`, amb la contrasenya resumida amb scrypt. Les sessions es desen a `backend/data/` i només se'n guarda el resum SHA-256. Per regenerar els comptes de demostració o canviar-ne la contrasenya:
+
+```bash
+cd backend && uv run python ../scripts/usuaris.py --contrasenya <nova>
+```
+
+| Variable | Per defecte | Ús |
+| --- | --- | --- |
+| `TRIALFLOW_SESSION_HOURS` | `12` | Durada de cada sessió |
+| `TRIALFLOW_DEMO_ACCOUNTS` | `1` | Mostra els comptes de prova a la pantalla d'accés. Posa-hi `0` fora de la demostració |
+| `TRIALFLOW_DEMO_PASSWORD` | `tandem2027` | Contrasenya que la pantalla d'accés mostra per als comptes de prova |
+| `TRIALFLOW_USERS_FILE` | `backend/usuaris.json` | Fitxer de comptes |
 
 ## Rutes
 

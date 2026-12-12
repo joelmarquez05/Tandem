@@ -10,9 +10,11 @@ import time
 
 import pytest
 from fastapi.testclient import TestClient
+from conftest import login
 from main import app
 
-COORD = {"X-Rol": "coordinacio", "X-Actor": "Coordinacio"}
+# El client ja porta la sessió de coordinació; aquí només hi van capçaleres addicionals.
+COORD: dict[str, str] = {}
 
 
 def wait(client: TestClient, pid: str, timeout: float = 240) -> dict:
@@ -28,6 +30,7 @@ def wait(client: TestClient, pid: str, timeout: float = 240) -> dict:
 @pytest.fixture(scope="module")
 def client():
     with TestClient(app) as c:
+        c.headers.update(login(c, "coordinacio"))
         yield c
 
 
@@ -116,10 +119,11 @@ def test_visit_template_recovers_active_ae(client, planned):
 
 def test_participant_request_flow(client, planned):
     client.post("/api/simulacio/restablir", json={"instantania": "pla_validat"}, headers=COORD)
-    portal = client.get("/api/portal/P001", headers={"X-Rol": "participant", "X-Actor": "P001", "X-Participant": "P001"}).json()
+    p001 = login(client, "p001")
+    portal = client.get("/api/portal/P001", headers=p001).json()
     future = [j for j in portal["jornades"] if not j["passada"]]
     b = future[2]["activitats"][0]
-    r = client.post("/api/sollicituds", json={"booking_id": b["id"], "tipus": "canvi", "motiu": "Tinc metge de capçalera"}, headers={"X-Rol": "participant", "X-Actor": "P001", "X-Participant": "P001"})
+    r = client.post("/api/sollicituds", json={"booking_id": b["id"], "tipus": "canvi", "motiu": "Tinc metge de capçalera"}, headers=p001)
     assert r.status_code == 200
     inc = client.post(f"/api/sollicituds/{r.json()['id']}/gestionar", json={}, headers=COORD).json()
     assert inc["impacte"]["participants"] == ["P001"]

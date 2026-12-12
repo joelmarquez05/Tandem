@@ -5,13 +5,13 @@ from __future__ import annotations
 from datetime import date, time, timedelta
 from typing import Any
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from database import db
 from planner import timeutil as tu
 from planner.engine import STRATEGIES
-from services import alerts, incidents, planning, state, visits
+from services import alerts, auth, incidents, planning, state, visits
 from services.capacity import capacity_report, utilization
 from services.importer import DYNAMIC_COLLECTIONS
 from services.status import booking_state, participant_summary
@@ -19,7 +19,7 @@ from services.status import booking_state, participant_summary
 router = APIRouter(prefix="/api")
 
 
-# --- Identitat simulada --------------------------------------------------------------
+# --- Identitat --------------------------------------------------------------------
 class Actor(BaseModel):
     rol: str
     nom: str
@@ -27,20 +27,12 @@ class Actor(BaseModel):
     participant_id: str | None = None
 
 
-ROLES = {"coordinacio", "seccio", "professional", "participant"}
-
-
-def actor(
-    x_rol: str = Header("coordinacio"),
-    x_actor: str = Header("Coordinació"),
-    x_seccio: str | None = Header(None),
-    x_participant: str | None = Header(None),
-) -> Actor:
-    if x_rol not in ROLES:
-        raise HTTPException(400, "Rol desconegut")
-    from urllib.parse import unquote
-
-    return Actor(rol=x_rol, nom=unquote(x_actor), seccio=unquote(x_seccio) if x_seccio else None, participant_id=x_participant)
+def actor() -> Actor:
+    """Qui fa la petició, segons la sessió que ha validat el middleware."""
+    user = auth.CURRENT_USER.get()
+    if not user:
+        raise HTTPException(401, "La sessió no és vàlida o ha caducat. Torna a iniciar la sessió.")
+    return Actor(rol=user["rol"], nom=user["nom"], seccio=user.get("seccio"), participant_id=user.get("participant_id"))
 
 
 def require(a: Actor, *roles: str) -> None:
@@ -385,10 +377,12 @@ def notifications(a: Actor = Depends(actor)):
 
 
 @router.post("/notificacions/{nid}/llegida")
-def mark_read(nid: str):
+def mark_read(nid: str, a: Actor = Depends(actor)):
     n = db.get("notifications", nid)
     if not n:
         raise HTTPException(404, "Notificació inexistent")
+    if a.rol == "participant" and n["destinatari"] != a.participant_id:
+        raise HTTPException(403, "Només pots marcar els teus avisos")
     n["llegida"] = True
     db.put("notifications", nid, n)
     return n

@@ -13,7 +13,7 @@ Totes les dades són sintètiques. El prototip no és apte per a decisions clín
 - **Portal del participant.** Mostra la propera visita en un llenguatge planer i permet confirmar l’assistència i demanar un canvi (E10).
 - **Registre de visita.** Ofereix plantilles per professional, la revisió dels efectes adversos actius, la medicació i les puntuacions prèvies, i un esborrany del curs clínic per revisar i validar.
 
-Els rols es simulen des del selector «Veure com a» de la barra superior: coordinació, responsable de secció, professional i participant.
+Cada persona entra amb el seu compte i veu el que li toca: coordinació, responsable de secció, professional o participant. La pantalla d’accés mostra els comptes de demostració; tots fan servir la contrasenya `tandem2027`. Vegeu `docs/api.md` per a la gestió dels comptes.
 
 ## Posada en marxa
 
@@ -39,10 +39,10 @@ cd backend && uv run python ../scripts/import_data.py
 
 ### Recorregut de demostració
 
-1. Al tauler, prem **Planificar** i calcula les alternatives per als 10 participants. Revisa-les i valida la que prefereixis.
+1. Entra com a «Coordinació d’assaigs». Al tauler, prem **Planificar** i calcula les alternatives per als 10 participants. Revisa-les i valida la que prefereixis.
 2. A **Incidències**, registra un escenari (per exemple, E01: RM no disponible) i calcula alternatives. Compara-les i aprova’n una.
 3. Abans de provar un altre escenari, torna al pla validat amb **Simulació** al peu del tauler.
-4. Canvia a «Participant P001» per veure el portal i demanar un canvi de cita. Després gestiona la sol·licitud des de coordinació.
+4. Tanca la sessió i entra com a «Participant P001» per veure el portal i demanar un canvi de cita. Després torna a entrar com a coordinació i gestiona la sol·licitud.
 
 ## Proves
 

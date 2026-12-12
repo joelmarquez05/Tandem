@@ -16,15 +16,17 @@ import {
   Menu,
   ChevronDown,
   Layers,
+  LogOut,
 } from "lucide-react";
 import { Copilot } from "@/features/copilot";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { estudiActual, apiSend, refrescarTot, useApi } from "@/lib/api";
+import { estudiActual, apiSend, buidarMemoria, refrescarTot, useApi } from "@/lib/api";
 import { dataAmbDia, dataHora, hora } from "@/lib/format";
-import { IDENTITATS, setIdentitatActual, useIdentitat } from "@/lib/rol";
+import { useAcces, useIdentitat } from "@/lib/rol";
+import { esborrarSessio, inicials, motiuSortida, sessioActual } from "@/lib/sessio";
 import type { EstatGeneral, Notificacio, Rol } from "@/types/api";
 import { avisar, Boto, Calaix, controlCls, cx, Toasts } from "./ui";
 
@@ -122,13 +124,63 @@ function subscribeStudy(change: () => void) {
   window.addEventListener("tandem:study", change);
   return () => window.removeEventListener("tandem:study", change);
 }
+const ENTRAR = "/entrar";
+
+/** Ruta a la qual tornar després d'iniciar la sessió (només rutes internes). */
+function desti(): string | null {
+  const t = new URLSearchParams(window.location.search).get("tornar");
+  return t && t.startsWith("/") && !t.startsWith("//") && !t.startsWith(ENTRAR) ? t : null;
+}
+
 export function Shell({ children }: { children: React.ReactNode }) {
+  const { estat, identitat } = useAcces();
+  const pathname = usePathname();
+  const router = useRouter();
   const study = useSyncExternalStore(subscribeStudy, estudiActual, () => "");
+  const aEntrar = pathname === ENTRAR;
+
+  // Sense sessió només es pot veure la pantalla d'accés; amb sessió, no cal tornar-hi.
+  useEffect(() => {
+    if (estat === "anonim" && !aEntrar) {
+      // Si la sessió ha caducat es torna al mateix lloc; si s'ha tancat, es comença de nou.
+      const tornar =
+        pathname === "/" || motiuSortida() === "tancada"
+          ? ""
+          : `?tornar=${encodeURIComponent(pathname + window.location.search)}`;
+      router.replace(ENTRAR + tornar);
+    }
+    if (estat === "autenticat" && aEntrar && identitat) {
+      router.replace(desti() ?? inici(identitat.rol));
+    }
+  }, [estat, aEntrar, identitat, pathname, router]);
+
+  if (estat === "anonim" && aEntrar) {
+    return (
+      <>
+        {children}
+        <Toasts />
+      </>
+    );
+  }
+  if (estat !== "autenticat" || aEntrar) {
+    return <div className="min-h-dvh bg-paper" aria-busy="true" />;
+  }
   return <StudyShell key={study}>{children}</StudyShell>;
 }
+
+/** Tanca la sessió al servidor i al navegador. */
+async function tancarSessio() {
+  try {
+    await apiSend("POST", "/api/auth/sortir");
+  } catch {
+    /* si el servidor no respon, la sessió es tanca igualment al navegador */
+  }
+  await buidarMemoria();
+  esborrarSessio("tancada");
+}
+
 function StudyShell({ children }: { children: React.ReactNode }) {
   const { identitat } = useIdentitat();
-  setIdentitatActual(identitat);
   const pathname = usePathname();
   const router = useRouter();
   const { data: estat } = useApi<EstatGeneral>(
@@ -250,7 +302,7 @@ function StudyShell({ children }: { children: React.ReactNode }) {
           <SelectorEstudi estat={estat} />
           {estat && <Rellotge simNow={estat.sim_now} />}
           <div className="role-control">
-            <SelectorRol />
+            <MenuUsuari />
           </div>
         </div>
       </div>
@@ -526,36 +578,50 @@ function Rellotge({ simNow }: { simNow: string }) {
   );
 }
 
-function SelectorRol() {
-  const { identitat, canviar } = useIdentitat();
-  const router = useRouter();
+function MenuUsuari() {
+  const { identitat } = useIdentitat();
+  const [open, setOpen] = useState(false);
+  const [sortint, setSortint] = useState(false);
+  const usuari = sessioActual()?.usuari.usuari;
   return (
-    <label className="flex items-center gap-2 text-sm">
-      <span className="hidden whitespace-nowrap text-tinta-2 sm:inline">
-        Veure com a
-      </span>
-      <select
-        value={identitat.id}
-        onChange={(e) => {
-          const nova = IDENTITATS.find((i) => i.id === e.target.value)!;
-          setIdentitatActual(nova);
-          canviar(nova.id);
-          router.push(inici(nova.rol));
-          refrescarTot();
-        }}
-        aria-label="Veure com a"
-        className={cx(
-          controlCls,
-          "w-auto! max-w-[11rem] py-1.5 font-semibold sm:max-w-[15rem]",
-        )}
-      >
-        {IDENTITATS.map((i) => (
-          <option key={i.id} value={i.id}>
-            {i.nom}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className="user-menu">
+      <button aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(!open)}>
+        <span className="user-avatar" aria-hidden="true">
+          {inicials(identitat.nom, identitat.participant_id)}
+        </span>
+        <span className="user-name">{identitat.nom}</span>
+        <ChevronDown size={16} aria-hidden="true" />
+      </button>
+      {open && (
+        <>
+          <button aria-label="Tanca el menú" className="fixed inset-0 z-30 cursor-default" onClick={() => setOpen(false)} />
+          <div
+            className="user-panel"
+            role="menu"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setOpen(false);
+            }}
+          >
+            <div className="px-3 pb-3 pt-2">
+              <p className="font-bold">{identitat.nom}</p>
+              <p className="text-sm text-tinta-2">{identitat.descripcio}</p>
+              {usuari && <p className="mt-1 text-xs text-tinta-3">Usuari {usuari}</p>}
+            </div>
+            <button
+              role="menuitem"
+              disabled={sortint}
+              onClick={async () => {
+                setSortint(true);
+                await tancarSessio();
+              }}
+            >
+              <LogOut size={17} aria-hidden="true" />
+              {sortint ? "Tancant la sessió…" : "Tanca la sessió"}
+            </button>
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -572,7 +638,7 @@ function BarraParticipant() {
             Les meves visites
           </span>
         </span>
-        <SelectorRol />
+        <MenuUsuari />
       </div>
     </div>
   );
