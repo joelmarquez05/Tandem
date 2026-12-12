@@ -97,7 +97,7 @@ export default function PropostaPage() {
             {p.tipus === "planificacio" ? "Planificació" : "Reprogramació"} creada el {dataHora(p.creat_at)} per {p.creat_per}. {plural(p.participants.length, "participant", "participants")}.
           </>
         }
-        accions={<Estat to={e.to}>{e.text}</Estat>}
+        accions={<><Estat to={e.to}>{e.text}</Estat>{pot&&p.alternatives.length>0&&<Boto variant="principal" onClick={()=>window.dispatchEvent(new Event("tandem:copilot"))}>Explica la proposta amb Flow AI</Boto>}</>}
       />
 
       {p.estat === "calculant" && (
@@ -113,10 +113,10 @@ export default function PropostaPage() {
       {p.estat === "error" && <ErrorCaixa error={`El càlcul ha fallat: ${p.error ?? "error desconegut"}`} />}
 
       {p.estat === "inviable" && (
-        <Panell titol="No hi ha cap agenda vàlida dins del protocol" className="mb-6">
+        <Panell titol="No s’ha trobat una agenda vàlida" className="mb-6">
           <div className="space-y-4 px-5 py-4">
             <p className="max-w-prose text-sm text-tinta-2">
-              Cap estratègia troba una agenda que compleixi totes les regles. TrialFlow no amplia finestres ni omet activitats obligatòries: cal valorar més capacitat (franges extraordinàries
+              Cap estratègia ha trobat una agenda que compleixi totes les regles. Tàndem manté les finestres i totes les activitats obligatòries. Cal valorar més capacitat (franges extraordinàries
               autoritzades) o redistribuir recursos.
             </p>
             <LlistaCauses causes={causesInviable} />
@@ -241,7 +241,7 @@ export default function PropostaPage() {
                       </div>
                       <ErrorCaixa error={errAccio} />
                       <div className="flex flex-col gap-2">
-                        <Boto variant="principal" disabled={alt.estat === "inviable" || conflictes > 0} carregant={enviant === "aprovar"} onClick={() => accio("aprovar")}>
+                        <Boto variant="principal" disabled={!!enviant || alt.estat === "inviable" || (p.tipus==="reprogramacio" && alt.estat==="parcial") || conflictes > 0} carregant={enviant === "aprovar"} onClick={() => accio("aprovar")}>
                           Validar i aplicar
                         </Boto>
                         <Boto variant="secundari" carregant={enviant === "rebutjar"} onClick={() => accio("rebutjar")}>
@@ -276,7 +276,7 @@ function DecisioPresa({ p, pot }: { p: Proposta; pot: boolean }) {
       </Avis>
     );
   if (p.estat === "pendent_validacio" && !pot) return <p className="text-sm text-tinta-2">Pendent que coordinació la validi.</p>;
-  if (p.estat === "obsoleta") return <p className="text-sm text-tinta-2">Una altra proposta validada ha canviat l&apos;agenda d&apos;aquests participants. Torna a calcular les alternatives.</p>;
+  if (p.estat === "obsoleta") return <p className="text-sm text-tinta-2">Han canviat les dades de la simulació o s’ha substituït la proposta. Torna a calcular les alternatives.</p>;
   if (p.estat === "rebutjada") return <p className="text-sm text-tinta-2">Rebutjada{p.motiu ? `: ${p.motiu}` : "."} L&apos;agenda no ha canviat.</p>;
   if (p.estat === "inviable") return <p className="text-sm text-tinta-2">No es pot validar perquè cap alternativa té agenda vàlida.</p>;
   return (

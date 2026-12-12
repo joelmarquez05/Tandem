@@ -15,3 +15,8 @@ backend/data/
 .env
 .env.local
 *.tsbuildinfo
+
+.env.*
+!.env.example
+.pytest_cache/
+.ruff_cache/

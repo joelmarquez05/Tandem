@@ -6,24 +6,11 @@ Execució:  cd backend && uv run pytest ../tests -q
 
 from __future__ import annotations
 
-import os
-import sys
 import time
-from pathlib import Path
 
 import pytest
-
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "backend"))
-os.environ.setdefault("DATABASE_URL", "sqlite:///backend/data/test_flux.db")
-
-db_path = ROOT / "backend" / "data" / "test_flux.db"
-for suffix in ("", "-wal", "-shm"):
-    Path(str(db_path) + suffix).unlink(missing_ok=True)
-
-from fastapi.testclient import TestClient  # noqa: E402
-
-from main import app  # noqa: E402
+from fastapi.testclient import TestClient
+from main import app
 
 COORD = {"X-Rol": "coordinacio", "X-Actor": "Coordinacio"}
 

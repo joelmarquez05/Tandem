@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from config import PROTOCOLS_DIR
+from config import PROTOCOLS_DIR, STUDIES
 from database import db
 from planner import timeutil as tu
 from services import state
@@ -21,6 +21,7 @@ ROLE_ORDER = ["neurologia", "infermeria", "neuropsicologia", "imatge"]
 
 
 def templates(study_id: str) -> dict[str, Any]:
+    study_id = STUDIES.get(study_id,{}).get("protocol",study_id)
     path = PROTOCOLS_DIR / f"{study_id}.templates.json"
     if not path.exists():
         return {"rols": {}, "activitats": {}}
@@ -126,8 +127,8 @@ def draft_clinical_course(pid: str, visit_id: str, valors: dict[str, Any], rol: 
             return {"text": text, "origen": "ia", "avis": "Esborrany generat amb IA. Cal revisar-lo i validar-lo."}
     except ImportError:
         pass
-    except Exception as exc:  # si la IA falla, es fa servir la plantilla
-        fallback_reason = str(exc)
+    except Exception:  # no exposem dades de la petició ni errors del proveïdor
+        fallback_reason = "servei no disponible"
 
     v = tpl["visita"]
     lines = [f"Curs clínic de {tpl['participant']['id']}, visita {v['nom']} ({v['visit_id']})"]
@@ -188,7 +189,8 @@ def save_record(pid: str, visit_id: str, body: dict[str, Any], actor: str, rol: 
     rid = f"{pid}:{visit_id}"
     rec = db.get("visit_records", rid) or {"id": rid, "participant_id": pid, "visit_id": visit_id, "valors": {}, "historial": []}
     rec["valors"].update(body.get("valors", {}))
-    rec["curs_clinic"] = body.get("curs_clinic", rec.get("curs_clinic"))
+    if body.get("curs_clinic") is not None:
+        rec["curs_clinic"] = body["curs_clinic"]
     rec["estat"] = "esborrany"
     rec["actualitzat_at"] = state.sim_now()
     rec["actualitzat_per"] = actor
@@ -237,9 +239,13 @@ def validate_record(pid: str, visit_id: str, body: dict[str, Any], actor: str, r
         if not n.get("descripcio"):
             continue
         new_id = state.next_id("AE", 2)
+        while db.get("clinical_records", f"{pid}-{new_id}"):
+            new_id = state.next_id("AE", 2)
         db.put("clinical_records", f"{pid}-{new_id}", {"id": f"{pid}-{new_id}", "participant_id": pid, "visit_id": visit_id, "tipus": "AE", "record_id": new_id, "valor": n["descripcio"], "estat": "actiu", "origen": "visita"})
     if vals.get("puntuacio_cognitiva") not in (None, ""):
         nid = state.next_id("NPS", 2)
+        while db.get("clinical_records", f"{pid}-{nid}"):
+            nid = state.next_id("NPS", 2)
         db.put("clinical_records", f"{pid}-{nid}", {"id": f"{pid}-{nid}", "participant_id": pid, "visit_id": visit_id, "tipus": "NPS", "record_id": nid, "valor": f"Puntuació sintètica {vals['puntuacio_cognitiva']}", "estat": "registrat", "origen": "visita"})
     rec = db.get("visit_records", f"{pid}:{visit_id}")
     rec["estat"] = "validat"

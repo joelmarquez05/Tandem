@@ -1,9 +1,28 @@
 "use client";
 
+import {
+  Activity,
+  ClipboardList,
+  BookOpen,
+  ChartColumn,
+  LayoutGrid,
+  Users,
+  CalendarDays,
+  CalendarPlus,
+  TriangleAlert,
+  Bell,
+  Ellipsis,
+  Sparkles,
+  Menu,
+  ChevronDown,
+  Layers,
+} from "lucide-react";
+import { Copilot } from "@/features/copilot";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { apiSend, refrescarTot, useApi } from "@/lib/api";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { estudiActual, apiSend, refrescarTot, useApi } from "@/lib/api";
 import { dataAmbDia, dataHora, hora } from "@/lib/format";
 import { IDENTITATS, setIdentitatActual, useIdentitat } from "@/lib/rol";
 import type { EstatGeneral, Notificacio, Rol } from "@/types/api";
@@ -21,30 +40,75 @@ const NAV: { grup: string; items: Item[] }[] = [
     grup: "Seguiment",
     items: [
       { href: "/", text: "Tauler", rols: ["coordinacio", "seccio"] },
-      { href: "/participants", text: "Participants", rols: ["coordinacio", "professional"] },
-      { href: "/agenda", text: "Agenda", rols: ["coordinacio", "seccio", "professional"] },
+      {
+        href: "/participants",
+        text: "Participants",
+        rols: ["coordinacio", "professional"],
+      },
+      {
+        href: "/agenda",
+        text: "Agenda",
+        rols: ["coordinacio", "seccio", "professional"],
+      },
     ],
   },
   {
     grup: "Planificació",
     items: [
-      { href: "/planificacio", text: "Planificar visites", rols: ["coordinacio"], compte: (e) => e.comptes.propostes_pendents },
-      { href: "/incidencies", text: "Incidències", rols: ["coordinacio", "seccio"], compte: (e) => e.comptes.incidencies_obertes },
-      { href: "/sollicituds", text: "Sol·licituds", rols: ["coordinacio"], compte: (e) => e.comptes.sollicituds_pendents },
-      { href: "/capacitat", text: "Capacitat", rols: ["coordinacio", "seccio"] },
+      {
+        href: "/planificacio",
+        text: "Planificar visites",
+        rols: ["coordinacio"],
+        compte: (e) => e.comptes.propostes_pendents,
+      },
+      {
+        href: "/incidencies",
+        text: "Incidències",
+        rols: ["coordinacio", "seccio"],
+        compte: (e) => e.comptes.incidencies_obertes,
+      },
+      {
+        href: "/sollicituds",
+        text: "Sol·licituds",
+        rols: ["coordinacio"],
+        compte: (e) => e.comptes.sollicituds_pendents,
+      },
+      {
+        href: "/capacitat",
+        text: "Capacitat",
+        rols: ["coordinacio", "seccio"],
+      },
     ],
   },
   {
     grup: "Configuració",
     items: [
-      { href: "/recursos", text: "Recursos i disponibilitat", rols: ["coordinacio", "seccio"] },
-      { href: "/protocol", text: "Protocol", rols: ["coordinacio", "seccio", "professional"] },
-      { href: "/historial", text: "Historial de canvis", rols: ["coordinacio"] },
+      {
+        href: "/recursos",
+        text: "Recursos i disponibilitat",
+        rols: ["coordinacio", "seccio"],
+      },
+      {
+        href: "/protocol",
+        text: "Protocol",
+        rols: ["coordinacio", "seccio", "professional"],
+      },
+      {
+        href: "/historial",
+        text: "Historial de canvis",
+        rols: ["coordinacio"],
+      },
     ],
   },
   {
     grup: "Visita",
-    items: [{ href: "/visita", text: "Registre de visita", rols: ["professional", "coordinacio"] }],
+    items: [
+      {
+        href: "/visita",
+        text: "Registre de visita",
+        rols: ["professional", "coordinacio"],
+      },
+    ],
   },
 ];
 
@@ -54,17 +118,37 @@ function inici(rol: Rol): string {
   return "/";
 }
 
+function subscribeStudy(change: () => void) {
+  window.addEventListener("tandem:study", change);
+  return () => window.removeEventListener("tandem:study", change);
+}
 export function Shell({ children }: { children: React.ReactNode }) {
+  const study = useSyncExternalStore(subscribeStudy, estudiActual, () => "");
+  return <StudyShell key={study}>{children}</StudyShell>;
+}
+function StudyShell({ children }: { children: React.ReactNode }) {
   const { identitat } = useIdentitat();
   setIdentitatActual(identitat);
   const pathname = usePathname();
   const router = useRouter();
-  const { data: estat } = useApi<EstatGeneral>("/api/estat", { refreshInterval: 8000 });
+  const { data: estat } = useApi<EstatGeneral>(
+    identitat.rol === "participant" ? null : "/api/estat",
+    { refreshInterval: 8000 },
+  );
   const [menu, setMenu] = useState(false);
+  const [chat, setChat] = useState(false);
+  const closeChat = useCallback(() => setChat(false), []);
+  useEffect(() => {
+    const open = () => setChat(true);
+    window.addEventListener("tandem:copilot", open);
+    return () => window.removeEventListener("tandem:copilot", open);
+  }, []);
+  const coord = identitat.rol === "coordinacio";
 
   // Cada rol té la seva porta d'entrada; el participant només veu el portal.
   useEffect(() => {
-    if (identitat.rol === "participant" && !pathname.startsWith("/portal")) router.replace("/portal");
+    if (identitat.rol === "participant" && !pathname.startsWith("/portal"))
+      router.replace("/portal");
   }, [identitat.rol, pathname, router]);
 
   if (identitat.rol === "participant") {
@@ -72,123 +156,280 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <>
         <div className="min-h-dvh bg-paper">
           <BarraParticipant />
-          {children}
+          {pathname.startsWith("/portal") && children}
         </div>
         <Toasts />
       </>
     );
   }
 
-  const nav = NAV.map((g) => ({ ...g, items: g.items.filter((i) => i.rols.includes(identitat.rol)) })).filter((g) => g.items.length);
-  const actiu = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+  const nav = NAV.map((g) => ({
+    ...g,
+    items: g.items.filter((i) => i.rols.includes(identitat.rol)),
+  })).filter((g) => g.items.length);
+  const actiu = (href: string) =>
+    href === "/" ? pathname === "/" : pathname.startsWith(href);
 
+  const all = nav.flatMap((g) => g.items);
+  const icons: Record<string, typeof LayoutGrid> = {
+    "/": LayoutGrid,
+    "/participants": Users,
+    "/agenda": CalendarDays,
+    "/planificacio": CalendarPlus,
+    "/incidencies": TriangleAlert,
+    "/capacitat": ChartColumn,
+    "/recursos": Layers,
+    "/protocol": BookOpen,
+    "/visita": ClipboardList,
+  };
+  const mainItems = all.slice(0, 5);
+  const mainLinks = mainItems.map((item) => {
+    const Icon = icons[item.href] || LayoutGrid;
+    const count = estat && item.compte ? item.compte(estat) : 0;
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        aria-current={actiu(item.href) ? "page" : undefined}
+        className="navlink"
+      >
+        <Icon size={17} />
+        {item.href === "/planificacio" ? "Planificació" : item.text}
+        {count > 0 && <b>{count}</b>}
+      </Link>
+    );
+  });
+  const selected = all.find((i) => actiu(i.href));
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[15.5rem_1fr]">
-      <a href="#contingut" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded focus:bg-superficie focus:px-3 focus:py-2">
-        Saltar al contingut
+    <div className="min-h-dvh">
+      <a href="#contingut" className="sr-only focus:not-sr-only">
+        Salta al contingut
       </a>
-      <aside className={cx("no-print border-r border-linia bg-superficie lg:sticky lg:top-0 lg:block lg:h-dvh lg:overflow-y-auto", menu ? "block" : "hidden")}>
-        <div className="px-5 pb-4 pt-5">
-          <Link href={inici(identitat.rol)} className="flex items-center gap-2.5" onClick={() => setMenu(false)}>
-            <Marca />
-            <span className="text-lg font-bold tracking-tight">TrialFlow</span>
+      <div className="no-print topframe">
+        <div className="tandem-bar">
+          <Link
+            href={inici(identitat.rol)}
+            aria-label="Tàndem, inici"
+            className="tandem-logo"
+          >
+            <Marca decoratiu />
           </Link>
-          {estat && (
-            <p className="mt-3 text-sm leading-snug text-tinta-2">
-              {estat.protocol.nom} <span className="text-tinta-3">v{estat.protocol.versio}</span>
-            </p>
-          )}
+          <nav className="desktop-nav" aria-label="Navegació principal">
+            {mainLinks}
+            {all.length > 5 && (
+              <button
+                className="navlink"
+                aria-current={
+                  selected && !mainItems.includes(selected) ? "page" : undefined
+                }
+                onClick={() => setMenu(true)}
+              >
+                <Ellipsis size={18} />
+                Més
+              </button>
+            )}
+          </nav>
+          <div className="bar-buttons">
+            <Avisos />
+            {coord && (
+              <button className="ai-toggle" onClick={() => setChat(true)}>
+                <Sparkles size={17} />
+                Flow AI
+              </button>
+            )}
+            <button
+              className="mobile-nav"
+              aria-label="Obre la navegació"
+              onClick={() => setMenu(true)}
+            >
+              <Menu size={21} />
+            </button>
+          </div>
         </div>
-        <nav aria-label="Navegació principal" className="px-3 pb-6">
-          {nav.map((g) => (
-            <div key={g.grup} className="mt-4">
-              <p className="px-2 pb-1 text-xs font-semibold text-tinta-3">{g.grup}</p>
-              <ul>
-                {g.items.map((i) => {
-                  const n = estat && i.compte ? i.compte(estat) : 0;
-                  return (
-                    <li key={i.href}>
-                      <Link
-                        href={i.href}
-                        onClick={() => setMenu(false)}
-                        aria-current={actiu(i.href) ? "page" : undefined}
-                        className={cx(
-                          "flex items-center justify-between rounded-[var(--radius-control)] px-2 py-1.5 text-[0.94rem]",
-                          actiu(i.href) ? "bg-ruta-clar font-semibold text-ruta" : "text-tinta hover:bg-paper",
-                        )}
-                      >
-                        {i.text}
-                        {n > 0 && <span className="tabular min-w-5 rounded-full bg-ruta px-1.5 text-center text-xs font-semibold leading-5 text-white">{n}</span>}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-        </nav>
-        <p className="border-t border-linia px-5 py-4 text-xs leading-relaxed text-tinta-3">
-          Prototip amb dades sintètiques. No apte per a decisions clíniques.
-        </p>
-      </aside>
-      <div className="min-w-0">
-        <BarraSuperior estat={estat} obrirMenu={() => setMenu((m) => !m)} />
-        <main id="contingut" className="mx-auto max-w-[96rem] px-5 pb-16 pt-6 lg:px-8">
-          {children}
-        </main>
+        <div className="tandem-context">
+          <SelectorEstudi estat={estat} />
+          {estat && <Rellotge simNow={estat.sim_now} />}
+          <div className="role-control">
+            <SelectorRol />
+          </div>
+        </div>
       </div>
+      <Calaix
+        obert={menu}
+        tancar={() => setMenu(false)}
+        titol="Navegació"
+        amplada="max-w-sm"
+      >
+        {nav.map((g) => (
+          <section key={g.grup} className="mb-5">
+            <h3 className="mb-2 text-sm text-tinta-3">{g.grup}</h3>
+            {g.items.map((i) => (
+              <Link
+                className="navlink"
+                onClick={() => setMenu(false)}
+                key={i.href}
+                href={i.href}
+                aria-current={actiu(i.href) ? "page" : undefined}
+              >
+                {i.text}
+              </Link>
+            ))}
+          </section>
+        ))}
+      </Calaix>
+      <main
+        key={estudiActual() + identitat.id}
+        id="contingut"
+        className="mx-auto max-w-[96rem] px-4 pb-14 pt-5 md:px-7 lg:px-10"
+      >
+        {children}
+      </main>
+      {coord && (
+        <Copilot
+          key={pathname + estudiActual()}
+          open={chat}
+          close={closeChat}
+          study={estat?.protocol.nom || ""}
+          path={pathname}
+        />
+      )}
       <Toasts />
     </div>
   );
 }
 
-function Marca() {
-  // Una ruta amb parades: el recorregut del participant pel protocol
+type Estudi = { id: string; nom: string; origen: string };
+
+function SelectorEstudi({ estat }: { estat?: EstatGeneral }) {
+  const { data } = useApi<Estudi[]>("/api/cataleg");
+  const [open, setOpen] = useState(false);
+  const router = useRouter();
+  const pathname = usePathname();
+  const { identitat } = useIdentitat();
+  const current = estat?.protocol.study_id || estudiActual() || data?.[0]?.id;
+  function choose(id: string) {
+    setOpen(false);
+    if (id === current) return;
+    sessionStorage.setItem("tandem.estudi", id);
+    window.dispatchEvent(new Event("tandem:study"));
+    const home = inici(identitat.rol);
+    if (pathname !== home) router.replace(home);
+  }
   return (
-    <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden>
-      <path d="M3 18 C 8 18, 8 8, 13 8 S 18 18, 23 18" fill="none" stroke="var(--color-ruta)" strokeWidth="2.4" strokeLinecap="round" />
-      <circle cx="3" cy="18" r="2.6" fill="var(--color-ruta)" />
-      <circle cx="13" cy="8" r="2.6" fill="white" stroke="var(--color-ruta)" strokeWidth="2" />
-      <circle cx="23" cy="18" r="2.6" fill="var(--color-ruta)" />
-    </svg>
+    <>
+      <div className="study-tabs" aria-label="Assaigs disponibles">
+        {data?.map((s) => (
+          <button
+            key={s.id}
+            aria-pressed={current === s.id}
+            title={s.origen}
+            onClick={() => choose(s.id)}
+          >
+            {s.nom}
+          </button>
+        ))}
+      </div>
+      <div className="study-select">
+        <button
+          aria-expanded={open}
+          aria-label="Canvia d’assaig"
+          onClick={() => setOpen(!open)}
+        >
+          <Layers size={17} />
+          {estat?.protocol.nom || "Assaigs"}
+          <span>{data?.length}</span>
+          <ChevronDown size={16} />
+        </button>
+        {open && (
+          <>
+            <button
+              aria-label="Tanca els assaigs"
+              className="fixed inset-0 z-30"
+              onClick={() => setOpen(false)}
+            />
+            <div
+              className="study-list"
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setOpen(false);
+              }}
+            >
+              <h3 className="p-3 text-sm text-tinta-2">Assaigs disponibles</h3>
+              {data?.map((s) => (
+                <button
+                  key={s.id}
+                  aria-pressed={current === s.id}
+                  onClick={() => {
+                    choose(s.id);
+                  }}
+                >
+                  <span>
+                    {s.nom}
+                    <small>{s.origen}</small>
+                  </span>
+                  {current === s.id && <Activity size={18} />}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </>
   );
 }
 
-function BarraSuperior({ estat, obrirMenu }: { estat?: EstatGeneral; obrirMenu: () => void }) {
+function Marca({ decoratiu = false }: { decoratiu?: boolean }) {
+  return (
+    <Image
+      src="/tandem-logo.png"
+      alt={decoratiu ? "" : "Tàndem"}
+      aria-hidden={decoratiu || undefined}
+      width={611}
+      height={192}
+      priority
+      unoptimized
+    />
+  );
+}
+
+function Avisos() {
   const { identitat } = useIdentitat();
   const [notif, setNotif] = useState(false);
-  const { data: notifs } = useApi<Notificacio[]>("/api/notificacions", { refreshInterval: 10000 });
-  const noLlegides = (notifs ?? []).filter((n) => !n.llegida).length;
+  const { data: notifs } = useApi<Notificacio[]>("/api/notificacions", {
+    refreshInterval: 10000,
+  });
+  const count = notifs?.filter((n) => !n.llegida).length || 0;
   return (
-    <div className="no-print sticky top-0 z-40 border-b border-linia bg-paper/90 backdrop-blur">
-      <div className="mx-auto flex max-w-[96rem] flex-wrap items-center gap-x-5 gap-y-2 px-5 py-2.5 lg:px-8">
-        <button onClick={obrirMenu} className="rounded px-2 py-1 text-sm font-semibold text-ruta lg:hidden">
-          Menú
-        </button>
-        {estat && <Rellotge simNow={estat.sim_now} />}
-        <div className="ml-auto flex items-center gap-3">
-          <button onClick={() => setNotif(true)} className="relative rounded-[var(--radius-control)] px-2.5 py-1.5 text-sm font-semibold text-tinta hover:bg-superficie">
-            Avisos
-            {noLlegides > 0 && <span className="tabular ml-1.5 rounded-full bg-conflicte px-1.5 text-xs text-white">{noLlegides}</span>}
-          </button>
-          <SelectorRol />
-        </div>
-      </div>
-      <Calaix obert={notif} tancar={() => setNotif(false)} titol={`Avisos per a ${identitat.seccio && identitat.rol === "seccio" ? identitat.seccio : identitat.nom}`}>
+    <>
+      <button
+        className="bell"
+        aria-label={`Avisos (${count} per llegir)`}
+        onClick={() => setNotif(true)}
+      >
+        <Bell size={18} />
+        {count > 0 && <span />}
+      </button>
+      <Calaix
+        obert={notif}
+        tancar={() => setNotif(false)}
+        titol={`Avisos per a ${identitat.seccio || identitat.nom}`}
+      >
         <LlistaNotificacions items={notifs ?? []} />
       </Calaix>
-    </div>
+    </>
   );
 }
 
 export function LlistaNotificacions({ items }: { items: Notificacio[] }) {
-  if (!items.length) return <p className="text-sm text-tinta-2">No hi ha cap avís.</p>;
+  if (!items.length)
+    return <p className="text-sm text-tinta-2">No hi ha cap avís.</p>;
   return (
     <ul className="divide-y divide-linia">
       {items.map((n) => (
         <li key={n.id} className="py-3">
           <div className="flex items-start justify-between gap-3">
-            <p className={cx("font-semibold", n.llegida && "text-tinta-2")}>{n.titol}</p>
+            <p className={cx("font-semibold", n.llegida && "text-tinta-2")}>
+              {n.titol}
+            </p>
             {!n.llegida && (
               <button
                 className="shrink-0 text-xs font-semibold text-ruta hover:underline"
@@ -218,8 +459,10 @@ function Rellotge({ simNow }: { simNow: string }) {
   const [desant, setDesant] = useState(false);
   const pot = identitat.rol === "coordinacio";
   return (
-    <div className="flex items-center gap-2 text-sm">
-      <span className="hidden whitespace-nowrap text-tinta-2 sm:inline">Data de simulació</span>
+    <div className="simulation-clock flex items-center gap-2 text-sm">
+      <span className="hidden whitespace-nowrap text-tinta-2 sm:inline">
+        Simulació
+      </span>
       {!obert ? (
         <button
           disabled={!pot}
@@ -227,7 +470,10 @@ function Rellotge({ simNow }: { simNow: string }) {
             setValor(simNow);
             setObert(true);
           }}
-          className={cx("tabular rounded-[var(--radius-control)] px-2 py-1 font-semibold", pot && "hover:bg-superficie")}
+          className={cx(
+            "tabular rounded-[var(--radius-control)] px-2 py-1 font-semibold",
+            pot && "hover:bg-superficie",
+          )}
           title={pot ? "Canviar la data de simulació" : undefined}
         >
           {dataAmbDia(simNow, true)}, {hora(simNow)}
@@ -244,17 +490,34 @@ function Rellotge({ simNow }: { simNow: string }) {
               avisar("Data de simulació actualitzada");
               setObert(false);
             } catch (err) {
-              avisar(err instanceof Error ? err.message : "No s'ha pogut canviar la data", "conflicte");
+              avisar(
+                err instanceof Error
+                  ? err.message
+                  : "No s'ha pogut canviar la data",
+                "conflicte",
+              );
             } finally {
               setDesant(false);
             }
           }}
         >
-          <input type="datetime-local" step={300} value={valor} onChange={(e) => setValor(e.target.value)} className={cx(controlCls, "w-auto! py-1.5")} aria-label="Nova data de simulació" />
+          <input
+            type="datetime-local"
+            step={300}
+            value={valor}
+            onChange={(e) => setValor(e.target.value)}
+            className={cx(controlCls, "w-auto! py-1.5")}
+            aria-label="Nova data de simulació"
+          />
           <Boto mida="sm" variant="principal" carregant={desant}>
             Aplicar
           </Boto>
-          <Boto mida="sm" variant="fantasma" type="button" onClick={() => setObert(false)}>
+          <Boto
+            mida="sm"
+            variant="fantasma"
+            type="button"
+            onClick={() => setObert(false)}
+          >
             Cancel·lar
           </Boto>
         </form>
@@ -268,7 +531,9 @@ function SelectorRol() {
   const router = useRouter();
   return (
     <label className="flex items-center gap-2 text-sm">
-      <span className="hidden whitespace-nowrap text-tinta-2 sm:inline">Veure com a</span>
+      <span className="hidden whitespace-nowrap text-tinta-2 sm:inline">
+        Veure com a
+      </span>
       <select
         value={identitat.id}
         onChange={(e) => {
@@ -279,7 +544,10 @@ function SelectorRol() {
           refrescarTot();
         }}
         aria-label="Veure com a"
-        className={cx(controlCls, "w-auto! max-w-[11rem] py-1.5 font-semibold sm:max-w-none")}
+        className={cx(
+          controlCls,
+          "w-auto! max-w-[11rem] py-1.5 font-semibold sm:max-w-[15rem]",
+        )}
       >
         {IDENTITATS.map((i) => (
           <option key={i.id} value={i.id}>
@@ -295,9 +563,14 @@ function BarraParticipant() {
   return (
     <div className="no-print border-b border-linia bg-superficie">
       <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 px-5 py-3">
-        <span className="flex items-center gap-2.5">
-          <Marca />
-          <span className="text-lg font-bold">Les meves visites</span>
+        <span className="flex items-center gap-3">
+          <span className="tandem-logo tandem-logo-compact">
+            <Marca />
+          </span>
+          <span aria-hidden="true" className="h-5 w-px bg-linia-forta/70" />
+          <span className="text-base font-bold text-tinta-2">
+            Les meves visites
+          </span>
         </span>
         <SelectorRol />
       </div>

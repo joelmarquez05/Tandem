@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import Any
 
 from database import db
+from config import ACTIVE_STUDY
 from planner import timeutil as tu
 from planner.world import World, build_base_free
 
@@ -28,7 +29,7 @@ def set_sim_now(value: str) -> None:
 
 
 def base_free():
-    key = "base"
+    key = ACTIVE_STUDY.get()
     if key not in _base_free_cache:
         _base_free_cache[key] = build_base_free(db.all("calendar"))
     return _base_free_cache[key]
@@ -58,10 +59,11 @@ def load_world() -> World:
 
 
 def next_id(prefix: str, width: int = 4) -> str:
-    seq = db.kv_get("seq", {})
-    n = int(seq.get(prefix, 0)) + 1
-    seq[prefix] = n
-    db.kv_set("seq", seq)
+    with db._lock:
+        seq = db.kv_get("seq", {})
+        n = int(seq.get(prefix, 0)) + 1
+        seq[prefix] = n
+        db.kv_set("seq", seq)
     return f"{prefix}{n:0{width}d}"
 
 

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ca">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flow AI · TrialFlow</title>
+    <link rel="icon" href="logo.svg" />
+    <link rel="stylesheet" href="styles.css" />
+    <script defer src="lab.js"></script>
+  </head>
+  <body>
+    <aside id="rail">
+      <a class="brand" href="/"
+        ><img src="logo.svg" alt="" width="34" />TrialFlow</a
+      >
+      <button id="new" class="primary">
+        <i data-icon="plus"></i>Nova consulta
+      </button>
+      <nav>
+        <button data-view="chat" class="active">
+          <i data-icon="spark"></i>Assistent
+        </button>
+        <button data-view="scenarios">
+          <i data-icon="branch"></i>Escenaris<span id="cases"></span>
+        </button>
+        <button data-view="tools">
+          <i data-icon="box"></i>Eines<span id="count"></span>
+        </button>
+      </nav>
+      <div class="history">
+        <div class="section">Converses recents</div>
+        <div id="recent"></div>
+      </div>
+      <button id="study">
+        <i data-icon="study"></i
+        ><span>NEURO-RUTA 02<small>Dades sintètiques</small></span
+        ><i data-icon="info"></i>
+      </button>
+    </aside>
+    <button aria-label="Tanca el menú" id="shade"></button>
+    <main>
+      <header>
+        <button id="menu" aria-label="Mostra el menú">
+          <i data-icon="menu"></i>
+        </button>
+        <div id="crumb">Assistent</div>
+        <button id="model">
+          <span id="dot"></span>GPT-6 Luna <span class="divider"></span>High<i
+            data-icon="down"
+          ></i>
+        </button>
+      </header>
+      <section id="chat">
+        <div id="scroll">
+          <div id="landing" class="wrap">
+            <div class="hero">
+              <canvas id="wave" aria-hidden="true"></canvas>
+              <div class="wordmark"><i data-icon="spark"></i>Flow AI</div>
+              <h1>Què vols explorar?</h1>
+              <p>
+                Consulta l’assaig, simula incidències i revisa propostes de
+                planificació.
+              </p>
+            </div>
+            <div id="suggestions"></div>
+          </div>
+          <div id="thread" class="wrap" aria-live="polite"></div>
+        </div>
+        <div id="bottom" class="wrap">
+          <div id="attached" hidden></div>
+          <form id="composer">
+            <textarea
+              id="question"
+              aria-label="Consulta"
+              rows="2"
+              maxlength="4000"
+              placeholder="Pregunta a Flow AI o descriu un canvi de disponibilitat…"
+            ></textarea>
+            <div class="actions">
+              <button type="button" id="attach">
+                <i data-icon="clip"></i>Adjunta plans
+              </button>
+              <button type="button" id="presets">
+                <i data-icon="branch"></i>Escenaris
+              </button>
+              <button
+                type="submit"
+                class="primary"
+                id="send"
+                aria-label="Envia la consulta"
+              >
+                <i data-icon="up"></i>
+              </button>
+            </div>
+          </form>
+          <div class="note">
+            <i data-icon="shield"></i>Simulació sense canvis a l’agenda.
+            Utilitza només dades sintètiques.
+          </div>
+        </div>
+      </section>
+      <section id="catalog" hidden>
+        <div class="wrap">
+          <h1 id="pageTitle"></h1>
+          <p id="subtitle"></p>
+          <input
+            id="filter"
+            type="search"
+            placeholder="Cerca per nom o descripció…"
+            aria-label="Cerca"
+          />
+          <div id="items"></div>
+        </div>
+      </section>
+    </main>
+    <dialog id="panel" aria-labelledby="heading">
+      <div class="dialogtitle">
+        <h2 id="heading"></h2>
+        <button aria-label="Tanca" id="close"><i data-icon="x"></i></button>
+      </div>
+      <div id="body"></div>
+    </dialog>
+  </body>
+</html>

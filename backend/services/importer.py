@@ -13,7 +13,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from config import DATA_DIR, PROTOCOLS_DIR
+from config import ACTIVE_STUDY, DEFAULT_STUDY, STUDIES, DATA_DIR, PROTOCOLS_DIR
 from database import db
 
 # Col·leccions que canvien amb l'ús de l'aplicació. Es desen a les instantànies.
@@ -115,6 +115,9 @@ def build_protocol(data_dir: Path, rules: dict[str, Any], resources: list[dict[s
 
 
 def import_study(data_dir: Path = DATA_DIR, rules_path: Path | None = None, *, reset: bool = True) -> dict[str, Any]:
+    entry = STUDIES[ACTIVE_STUDY.get()]
+    if "data_dir" in entry:
+        data_dir = DATA_DIR / entry["data_dir"]
     if not data_dir.exists():
         raise FileNotFoundError(
             f"No es troba la carpeta de dades {data_dir}. Defineix TRIALFLOW_DATA_DIR o copia les dades del repte."
@@ -156,8 +159,12 @@ def import_study(data_dir: Path = DATA_DIR, rules_path: Path | None = None, *, r
             res["disponibilitat_confirmada_fins"] = "2027-01-31"
             res["disponibilitat_confirmada_at"] = "2026-12-20T09:30"
 
-    rules_path = rules_path or next(PROTOCOLS_DIR.glob("*.rules.json"))
+    rules_path = rules_path or PROTOCOLS_DIR / (entry["protocol"] + ".rules.json")
     rules = json.loads(rules_path.read_text(encoding="utf-8"))
+    if entry["id"] != DEFAULT_STUDY:
+        rules.update(study_id=entry["id"],nom=entry["nom"])
+        if "cohort" in entry:
+            rules["descripcio"] = f"Cohort sintètica de demostració basada en {entry['protocol']}. Agenda independent."
     protocol = build_protocol(data_dir, rules, resources)
     study_id = protocol["study_id"]
 
@@ -193,10 +200,12 @@ def import_study(data_dir: Path = DATA_DIR, rules_path: Path | None = None, *, r
     participants = []
     for r in _read(data_dir / "participants.csv"):
         pid = r["participant_id"]
+        if "cohort" in entry and pid not in entry["cohort"]:
+            continue
         participants.append(
             {
                 "id": pid,
-                "study_id": r["study_id"].replace("NEURO-RUTA-02", study_id),
+                "study_id": study_id,
                 "d0_preferit": r["d0_preferit"],
                 "d0_min": r["d0_min"],
                 "d0_max": r["d0_max"],
@@ -213,8 +222,11 @@ def import_study(data_dir: Path = DATA_DIR, rules_path: Path | None = None, *, r
         )
     db.put_many("participants", [(p["id"], p) for p in participants])
 
+    cohort = {p["id"] for p in participants}
     bookings = []
     for r in _read(data_dir / "cites_inicials.csv"):
+        if r["participant_id"] not in cohort:
+            continue
         bookings.append(
             {
                 "id": r["appointment_id"],
@@ -233,6 +245,8 @@ def import_study(data_dir: Path = DATA_DIR, rules_path: Path | None = None, *, r
 
     catalog = []
     for r in _read(data_dir / "incidencies.csv"):
+        if r["type"] in ("CANCEL_APPOINTMENT","LIMIT_AVAILABILITY","RESULT_DELAY") and r["target_id"] not in cohort:
+            continue
         catalog.append(
             {
                 "id": r["scenario_id"],
@@ -250,6 +264,8 @@ def import_study(data_dir: Path = DATA_DIR, rules_path: Path | None = None, *, r
 
     records = []
     for r in _read(data_dir / "registre_clinic_demo.csv"):
+        if r["participant_id"] not in cohort:
+            continue
         records.append(
             {
                 "id": f"{r['participant_id']}-{r['record_id']}",

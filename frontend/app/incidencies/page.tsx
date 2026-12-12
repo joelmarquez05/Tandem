@@ -68,7 +68,7 @@ export default function IncidenciesPage() {
         {coord && (
           <Panell titol="Escenaris del repte">
             <p className="max-w-prose px-5 pt-4 text-sm text-tinta-2">
-              Els sis escenaris de NEURO-RUTA 02 són independents. Per provar-los un a un, restableix el pla validat abans de cada prova.
+              Els escenaris de l’assaig són independents. Per provar-los un a un, restableix el pla validat abans de cada prova.
             </p>
             <RestablirPla />
             <ErrorCaixa error={errEsc} className="mx-5 mb-3" />

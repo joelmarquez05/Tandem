@@ -233,7 +233,7 @@ export default function VisitaPage() {
 
       <div className="no-print sticky bottom-0 mt-5 flex flex-wrap items-center gap-2 border-t border-linia bg-paper/95 py-3 backdrop-blur">
         <Boto variant="secundari" onClick={() => executar("esborrany")} carregant={accio === "esborrany"} disabled={!!accio}>
-          Generar esborrany del curs clínic
+          Genera l’esborrany amb IA
         </Boto>
         <Boto onClick={() => executar("desar")} carregant={accio === "desar"} disabled={!!accio}>
           Desar esborrany

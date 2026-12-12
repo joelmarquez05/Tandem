@@ -9,9 +9,11 @@ import { useIdentitat } from "@/lib/rol";
 import type { Agenda, Alerta, CapacitatGrup, EstatGeneral, ParticipantResum } from "@/types/api";
 import { avisar, Boto, BotoEnllac, Buit, Carregant, ErrorCaixa, Panell } from "@/components/ui";
 import { LlistaAlertes } from "@/features/tauler/alertes";
+import { ResumVisual } from "@/features/tauler/resum";
 import { FranjaFases, MapaRutes } from "@/features/tauler/mapa-rutes";
 
 export default function Tauler() {
+  const { identitat } = useIdentitat();
   const { data: estat } = useApi<EstatGeneral>("/api/estat");
   const { data: participants, error } = useApi<ParticipantResum[]>("/api/participants");
   const { data: alertes } = useApi<Alerta[]>("/api/alertes", { refreshInterval: 10000 });
@@ -26,18 +28,28 @@ export default function Tauler() {
 
   return (
     <>
-      <header className="mb-6 grid gap-6 xl:grid-cols-[1fr_24rem] xl:items-end">
-        <div className="max-w-3xl">
-          <h1 className="text-3xl font-bold tracking-tight">{estat.protocol.nom}</h1>
-          <p className="mt-2 text-lg text-tinta-2">{frase(participants, sensePla, pendents, critiques)}</p>
-        </div>
-        <FranjaFases participants={participants} />
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-bold tracking-tight">Tauler de coordinació</h1>
+        <span className="text-sm text-tinta-2">{estat.protocol.nom} · Dades sintètiques · Protocol v{estat.protocol.versio}</span>
       </header>
+      <ResumVisual key={avui} avui={avui!} estat={estat} pendents={pendents} critiques={critiques} sensePla={sensePla}/>
+      <div className="dashboard-body">
+        <PropersDies avui={avui!} />
+        <Panell id="alertes" titol="Prioritats" accio={<span className="tabular text-sm text-tinta-2">{plural(pendents,"pendent","pendents")}</span>}>
+          {alertes ? <LlistaAlertes alertes={alertes} limit={3}/> : <Carregant/>}
+        </Panell>
+        <Ocupacio/>
+      </div>
+      <div className="mb-4 mt-6 grid items-center gap-4 lg:grid-cols-[1fr_21rem]">
+        <p className="text-tinta-2">{frase(participants,sensePla,pendents,critiques)}</p>
+        <FranjaFases participants={participants}/>
+      </div>
 
       <Panell
+        id="rutes"
         titol="Recorregut de cada participant"
         accio={
-          sensePla > 0 ? (
+          identitat.rol !== "coordinacio" ? null : sensePla > 0 ? (
             <BotoEnllac href="/planificacio" variant="principal" mida="sm">
               Planificar {plural(sensePla, "participant", "participants")}
             </BotoEnllac>
@@ -48,16 +60,6 @@ export default function Tauler() {
       >
         <MapaRutes participants={participants} avui={avui!} />
       </Panell>
-
-      <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-        <Panell titol="Què cal fer ara" accio={<span className="tabular text-sm text-tinta-2">{plural(pendents, "pendent", "pendents")}</span>}>
-          {alertes ? <LlistaAlertes alertes={alertes} limit={6} /> : <Carregant />}
-        </Panell>
-        <div className="space-y-6">
-          <PropersDies avui={avui!} />
-          <Ocupacio />
-        </div>
-      </div>
 
       <Simulacio estat={estat} />
     </>
@@ -135,7 +137,7 @@ function Ocupacio() {
   const files = (data?.ocupacio ?? []).filter((o) => o.disponible_min > 0).sort((a, b) => (b.ocupacio ?? 0) - (a.ocupacio ?? 0)).slice(0, 6);
   const saturats = (data?.grups ?? []).filter((g) => g.nivell !== "ok");
   return (
-    <Panell titol="Ocupació de recursos, 8 setmanes" accio={<Link href="/capacitat" className="text-sm font-semibold text-ruta hover:underline">Veure la capacitat</Link>}>
+    <Panell titol="Ocupació dels recursos" accio={<Link href="/capacitat" className="text-sm font-semibold text-ruta hover:underline">Veure la capacitat</Link>}>
       {!data ? (
         <Carregant />
       ) : (
@@ -156,7 +158,7 @@ function Ocupacio() {
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-xs text-tinta-3">Temps reservat per l&apos;estudi sobre el temps disponible de cada grup. Els grups amb un sol recurs (PET, RM) són els que se saturen abans.</p>
+          <p className="mt-3 text-xs text-tinta-3">Temps reservat sobre el disponible durant les properes 8 setmanes.</p>
         </div>
       )}
     </Panell>

@@ -39,7 +39,8 @@ function AgendaRecursos() {
   const params = useSearchParams();
   const { data: estat } = useApi<EstatGeneral>("/api/estat");
   const avui = estat?.sim_now.slice(0, 10);
-  const dia = params.get("dia") ?? avui;
+  const query = params.get("dia") ?? "";
+  const dia = /^\d{4}-\d{2}-\d{2}$/.test(query) && Number.isFinite(Date.parse(query)) && new Date(query).toISOString().slice(0, 10) === query ? query : avui;
   const [seccio, setSeccio] = useState<string>(identitat.rol === "coordinacio" ? "" : identitat.seccio ?? "");
   const [participant, setParticipant] = useState("");
   const [seleccio, setSeleccio] = useState<Cita | null>(null);
@@ -56,6 +57,7 @@ function AgendaRecursos() {
 
   function anar(d: string) {
     setSeleccio(null);
+    setParticipant("");
     router.replace(`/agenda?dia=${d}`, { scroll: false });
   }
   function moure(n: number) {

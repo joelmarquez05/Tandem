@@ -333,6 +333,11 @@ def simulate(incident_id: str, strategies: list[str], actor: str) -> dict[str, A
         context={"impacte": impact},
         before_bookings=base.bookings,
     )
+    if inc.get("proposal_id"):
+        other = db.get("proposals", inc["proposal_id"])
+        if other and other["estat"] in ("calculant", "pendent_validacio"):
+            other["estat"] = "obsoleta"
+            db.put("proposals", other["id"], other)
     inc["proposal_id"] = proposal["id"]
     inc["estat"] = "pendent_validacio"
     inc["impacte"] = impact

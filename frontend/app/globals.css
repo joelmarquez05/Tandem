@@ -1,22 +1,24 @@
 @import "tailwindcss";
 
-/* TrialFlow · tokens de disseny (vegeu AI_OUTPUT/pla-disseny.md) */
+/* Tàndem · colors i tipografia compartits */
 @theme {
-  --font-sans: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Satoshi", "Segoe UI", system-ui, sans-serif;
 
-  --color-tinta: #1e2b38;
-  --color-tinta-2: #4a5866;
-  --color-tinta-3: #6b7885;
-  --color-paper: #f3f5f2;
-  --color-paper-2: #e9ede9;
-  --color-superficie: #ffffff;
-  --color-linia: #d6dcd8;
-  --color-linia-forta: #b9c2bd;
+  --color-tinta: #07071a;
+  --color-tinta-2: #474656;
+  --color-tinta-3: #605e6a;
+  --color-paper: #e3dee1;
+  --color-paper-2: #efecef;
+  --color-superficie: #fffefa;
+  --color-linia: #dfdce1;
+  --color-linia-forta: #bdb9c6;
 
-  --color-ruta: #4b3b8f;
-  --color-ruta-fosc: #3a2d70;
-  --color-ruta-clar: #ece8f6;
-  --color-ruta-mig: #b9afdc;
+  --color-ruta: #4b5ce0;
+  --color-ruta-fosc: #3342b5;
+  --color-ruta-clar: #ebeefe;
+  --color-ruta-mig: #b6c0ff;
+  --color-turquesa: #4fb5c3;
+  --color-lila: #bc70d3;
 
   --color-valid: #2d7a55;
   --color-valid-clar: #e3f1e9;
@@ -45,11 +47,11 @@
   --text-xl--line-height: 2rem;
   --text-2xl: 1.953rem;
   --text-2xl--line-height: 2.35rem;
-  --text-3xl: 2.441rem;
+  --text-3xl: 2rem;
   --text-3xl--line-height: 2.8rem;
 
-  --radius-panel: 10px;
-  --radius-control: 7px;
+  --radius-panel: 14px;
+  --radius-control: 9px;
 }
 
 html {

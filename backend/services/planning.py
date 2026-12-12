@@ -9,6 +9,8 @@ Res no canvia a l'agenda fins que coordinació valida una alternativa (R10).
 from __future__ import annotations
 
 import threading
+import uuid
+from contextvars import copy_context
 import traceback
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -221,10 +223,10 @@ def _alternative(base: World, strategy: str, out: dict[str, Any], participants: 
     confirmed_changed = [c for c in changes if c["tipus"] in ("moguda", "cancel·lada") and c["estat_previ"] in ("confirmada", "en_curs")]
     metrics.update(
         {
-            "participants_planificats": sum(1 for r in out["participants"] if r["estat"] == "ok" and not r.get("mogut_per")),
+            "participants_planificats": len(plist - infeasible),
             "participants_total": len(participants),
             "obligatories_dins_finestra": sum(1 for b in new_bookings) - sum(1 for v in violations if v["regla"] == "R02"),
-            "obligatories_total": sum(len(base.for_participant(p).required_tasks(base.participants[p])) for p in participants if p not in infeasible),
+            "obligatories_total": sum(len(base.for_participant(p).required_tasks(base.participants[p])) for p in participants),
             "cites_confirmades_canviades": len(confirmed_changed),
             "cites_noves": sum(1 for c in changes if c["tipus"] == "nova"),
             "cites_mogudes": sum(1 for c in changes if c["tipus"] == "moguda"),
@@ -248,12 +250,15 @@ def _alternative(base: World, strategy: str, out: dict[str, Any], participants: 
 
 
 def _pick_recommended(alts: list[dict[str, Any]], tipus: str) -> str | None:
-    ok = [a for a in alts if a["estat"] == "ok"] or [a for a in alts if a["estat"] == "parcial"]
+    valid = [a for a in alts if not any(v["gravetat"] == "conflicte" for v in a["violacions"])]
+    ok = [a for a in valid if a["estat"] == "ok"]
+    if not ok and tipus == "planificacio":
+        ok = [a for a in valid if a["estat"] == "parcial"]
     if not ok:
         return None
     if tipus == "reprogramacio":
         return min(ok, key=lambda a: (a["metriques"]["cites_confirmades_canviades"], a["metriques"]["dies_presencials"], a["metriques"]["espera_min"]))["id"]
-    return min(ok, key=lambda a: (a["metriques"]["dies_presencials"], a["metriques"]["espera_min"], a["metriques"]["desviacio_d0_dies"]))["id"]
+    return min(ok, key=lambda a: (-a["metriques"]["participants_planificats"], a["metriques"]["dies_presencials"], a["metriques"]["espera_min"], a["metriques"]["desviacio_d0_dies"]))["id"]
 
 
 def create_proposal(
@@ -274,7 +279,11 @@ def create_proposal(
     before_bookings = before_bookings if before_bookings is not None else world.bookings
     pid = state.next_id("PR", 4)
     total = len(participants) * len(strategies)
+    job_id = uuid.uuid4().hex
     proposal = {
+        "job_id": job_id,
+        "base_revision": db.kv_get("revision", 0),
+        "base_clock": state.sim_now(),
         "id": pid,
         "tipus": tipus,
         "titol": titol,
@@ -295,10 +304,10 @@ def create_proposal(
     counter = {"n": 0}
 
     def progress():
-        with _jobs_lock:
+        with _jobs_lock, db.transaction():
             counter["n"] += 1
             cur = db.get("proposals", pid)
-            if cur:
+            if cur and cur.get("job_id")==job_id and cur["estat"]=="calculant":
                 cur["progres"]["fet"] = counter["n"]
                 db.put("proposals", pid, cur)
 
@@ -306,12 +315,14 @@ def create_proposal(
         try:
             with ThreadPoolExecutor(max_workers=max(1, len(strategies))) as ex:
                 futs = {
-                    s: ex.submit(_run_strategy, world, s, participants, keep_fn=keep_fn, previous_fn=previous_fn, progress=progress, allow_cascade=(tipus == "reprogramacio"))
+                    s: ex.submit(copy_context().run, _run_strategy, world, s, participants, keep_fn=keep_fn, previous_fn=previous_fn, progress=progress, allow_cascade=(tipus == "reprogramacio"))
                     for s in strategies
                 }
                 alts = [_alternative(world, s, futs[s].result(), participants, before_bookings) for s in strategies]
-            with _jobs_lock:
+            with _jobs_lock, db.transaction():
                 cur = db.get("proposals", pid)
+                if not cur or cur.get("job_id")!=job_id or cur["estat"]!="calculant":
+                    return
                 cur["alternatives"] = alts
                 cur["recomanada"] = _pick_recommended(alts, tipus)
                 cur["estat"] = "pendent_validacio" if cur["recomanada"] else "inviable"
@@ -320,28 +331,37 @@ def create_proposal(
             if cur["estat"] == "inviable":
                 state.audit(actor, "coordinacio", "proposta_inviable", f"proposta {pid}", f"No s'ha trobat cap agenda vàlida per a: {', '.join(participants)}.", refs={"proposal_id": pid, "incident_id": incident_id})
         except Exception as exc:  # pragma: no cover - es mostra a la interfície
-            with _jobs_lock:
-                cur = db.get("proposals", pid) or proposal
+            with _jobs_lock, db.transaction():
+                cur = db.get("proposals", pid)
+                if not cur or cur.get("job_id")!=job_id or cur["estat"]!="calculant":
+                    return
                 cur["estat"] = "error"
                 cur["error"] = f"{exc.__class__.__name__}: {exc}"
                 cur["traceback"] = traceback.format_exc()[-2000:]
                 db.put("proposals", pid, cur)
 
-    threading.Thread(target=job, daemon=True).start()
+    threading.Thread(target=copy_context().run, args=(job,), daemon=True).start()
     return proposal
 
 
 # --- Aplicació ------------------------------------------------------------------------
 def apply_alternative(proposal: dict[str, Any], alt_id: str, actor: str, motiu: str) -> dict[str, Any]:
+    if proposal.get("base_revision",0)!=db.kv_get("revision",0) or proposal.get("base_clock",state.sim_now())!=state.sim_now():
+        raise ValueError("L'agenda o la data han canviat. Torna a calcular la proposta.")
+    if proposal.get("incident_id"):
+        inc = db.get("incidents", proposal["incident_id"])
+        if not inc or inc["proposal_id"] != proposal["id"] or inc["estat"] in ("resolta", "descartada"):
+            raise ValueError("La incidència ja no està vinculada a aquesta proposta.")
     alt = next((a for a in proposal["alternatives"] if a["id"] == alt_id), None)
     if not alt:
         raise ValueError("Alternativa inexistent")
-    if alt["estat"] == "inviable":
+    if alt["estat"] == "inviable" or (proposal.get("efectes") and alt["estat"]!="ok"):
         raise ValueError("No es pot validar una alternativa sense agenda vàlida")
     if any(v["gravetat"] == "conflicte" for v in alt["violacions"]):
         raise ValueError("L'alternativa té conflictes amb les regles i no es pot confirmar")
 
     # 1. Efectes de la incidència (blocatges, disponibilitats, retards...)
+    db.kv_set("revision",db.kv_get("revision",0)+1)
     from services.incidents import apply_effects
 
     apply_effects(proposal.get("efectes", []), actor)
@@ -425,12 +445,16 @@ def apply_alternative(proposal: dict[str, Any], alt_id: str, actor: str, motiu: 
             sections[resources[r]["seccio"]] += 1
     for s, n in sections.items():
         state.notify(s, "seccio", "Canvis a l'agenda dels recursos", f"S'han actualitzat reserves de {n} recursos de {s} després de validar la proposta {proposal['id']}.", refs={"proposal_id": proposal["id"]})
-    # Les altres propostes obertes sobre els mateixos participants queden obsoletes
+    invalidate_pending()
+    return {"cites_noves": new_ids, "participants": sorted(changed_participants)}
+
+
+def invalidate_pending():
+    """Una reserva o el rellotge poden afectar la disponibilitat de tot l’assaig."""
     for other in db.all("proposals"):
-        if other["id"] != proposal["id"] and other["estat"] == "pendent_validacio" and set(other["participants"]) & changed_participants:
+        if other["estat"] in ("calculant", "pendent_validacio"):
             other["estat"] = "obsoleta"
             db.put("proposals", other["id"], other)
-    return {"cites_noves": new_ids, "participants": sorted(changed_participants)}
 
 
 def reject_proposal(proposal: dict[str, Any], actor: str, motiu: str) -> None:

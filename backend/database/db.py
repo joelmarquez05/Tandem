@@ -9,19 +9,22 @@ from __future__ import annotations
 import json
 import sqlite3
 import threading
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterable
 
-from config import DATABASE_PATH
+from config import ACTIVE_STUDY, DATABASE_PATH, DEFAULT_STUDY
 
 _lock = threading.RLock()
-_conn: sqlite3.Connection | None = None
+_connections: dict[str, sqlite3.Connection] = {}
 
 
 def connect(path: Path = DATABASE_PATH) -> sqlite3.Connection:
-    global _conn
+    workspace = ACTIVE_STUDY.get()
     with _lock:
-        if _conn is None:
+        if workspace not in _connections:
+            if workspace != DEFAULT_STUDY:
+                path = path.with_name(f"{path.stem}-{workspace}{path.suffix}")
             path.parent.mkdir(parents=True, exist_ok=True)
             _conn = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
             _conn.execute("PRAGMA journal_mode=WAL")
@@ -30,8 +33,25 @@ def connect(path: Path = DATABASE_PATH) -> sqlite3.Connection:
                 " collection TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL,"
                 " PRIMARY KEY (collection, id))"
             )
-            _conn.execute("CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
-        return _conn
+            _conn.execute(
+                "CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+            )
+            _connections[workspace] = _conn
+        return _connections[workspace]
+
+
+@contextmanager
+def transaction():
+    """Agrupa les escriptures d'una decisió i evita validacions simultànies."""
+    with _lock:
+        conn = connect()
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            yield
+            conn.commit()
+        except BaseException:
+            conn.rollback()
+            raise
 
 
 def put(collection: str, doc_id: str, data: dict[str, Any]) -> None:
@@ -46,38 +66,50 @@ def put(collection: str, doc_id: str, data: dict[str, Any]) -> None:
 def put_many(collection: str, items: Iterable[tuple[str, dict[str, Any]]]) -> None:
     with _lock:
         conn = connect()
-        conn.execute("BEGIN")
+        conn.execute("SAVEPOINT batch")
         try:
             conn.executemany(
                 "INSERT INTO docs (collection, id, data) VALUES (?, ?, ?)"
                 " ON CONFLICT(collection, id) DO UPDATE SET data = excluded.data",
                 [(collection, i, json.dumps(d, ensure_ascii=False)) for i, d in items],
             )
-            conn.execute("COMMIT")
+            conn.execute("RELEASE batch")
         except Exception:
-            conn.execute("ROLLBACK")
+            conn.execute("ROLLBACK TO batch")
+            conn.execute("RELEASE batch")
             raise
 
 
 def get(collection: str, doc_id: str) -> dict[str, Any] | None:
     with _lock:
-        row = connect().execute(
-            "SELECT data FROM docs WHERE collection = ? AND id = ?", (collection, doc_id)
-        ).fetchone()
+        row = (
+            connect()
+            .execute(
+                "SELECT data FROM docs WHERE collection = ? AND id = ?",
+                (collection, doc_id),
+            )
+            .fetchone()
+        )
     return json.loads(row[0]) if row else None
 
 
 def all(collection: str) -> list[dict[str, Any]]:
     with _lock:
-        rows = connect().execute(
-            "SELECT data FROM docs WHERE collection = ? ORDER BY id", (collection,)
-        ).fetchall()
+        rows = (
+            connect()
+            .execute(
+                "SELECT data FROM docs WHERE collection = ? ORDER BY id", (collection,)
+            )
+            .fetchall()
+        )
     return [json.loads(r[0]) for r in rows]
 
 
 def delete(collection: str, doc_id: str) -> None:
     with _lock:
-        connect().execute("DELETE FROM docs WHERE collection = ? AND id = ?", (collection, doc_id))
+        connect().execute(
+            "DELETE FROM docs WHERE collection = ? AND id = ?", (collection, doc_id)
+        )
 
 
 def clear(collection: str) -> None:
@@ -103,7 +135,9 @@ def collections_snapshot(names: list[str]) -> dict[str, list[dict[str, Any]]]:
     return {name: all(name) for name in names}
 
 
-def restore_collections(snapshot: dict[str, list[dict[str, Any]]], id_field: str = "id") -> None:
+def restore_collections(
+    snapshot: dict[str, list[dict[str, Any]]], id_field: str = "id"
+) -> None:
     for name, docs in snapshot.items():
         clear(name)
         put_many(name, [(d[id_field], d) for d in docs])

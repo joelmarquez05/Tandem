@@ -50,7 +50,7 @@ export function NovaIncidencia({ tancar }: { tancar: () => void }) {
   const { data: protocol } = useApi<Protocol>(tipus === "RESULT_DELAY" && estat ? `/api/protocols/${estat.protocol.id}` : null);
 
   const recursosVisibles = useMemo(() => (recursos ?? []).filter((r) => !esSeccio || r.seccio === identitat.seccio), [recursos, esSeccio, identitat.seccio]);
-  const citesFutures = useMemo(() => (agenda?.cites ?? []).filter((c) => c.estat === "confirmada" && (!participant || c.participant_id === participant)), [agenda, participant]);
+  const citesFutures = useMemo(() => (agenda?.cites ?? []).filter((c) => c.estat_actual === "confirmada" && (!participant || c.participant_id === participant)), [agenda, participant]);
   const tipusVisibles = esSeccio ? TIPUS.filter((t) => t.id === "RESOURCE_ABSENCE") : TIPUS;
   const informes = (protocol?.activitats ?? []).filter((a) => a.informe);
 
@@ -63,13 +63,13 @@ export function NovaIncidencia({ tancar }: { tancar: () => void }) {
       case "RESULT_DELAY":
         return { participant_id: participant, visit_id: visita, activity_id: activitat, dies };
       case "LIMIT_AVAILABILITY":
-        return { participant_id: participant, disponibilitat: diesSetmana.sort().map((d) => ({ dia_setmana: d, inici: dispInici, fi: dispFi })) };
+        return { participant_id: participant, disponibilitat: [...diesSetmana].sort().map((d) => ({ dia_setmana: d, inici: dispInici, fi: dispFi })) };
     }
   }
 
   const complet =
-    (tipus === "RESOURCE_ABSENCE" && recurs && dataInici) ||
-    (tipus === "CANCEL_APPOINTMENT" && cita) ||
+    (tipus === "RESOURCE_ABSENCE" && recurs && dataInici && (!dataFi || dataFi>=dataInici) && hInici<hFi) ||
+    (tipus === "CANCEL_APPOINTMENT" && citesFutures.some(c=>c.id===cita)) ||
     (tipus === "RESULT_DELAY" && participant && dies > 0) ||
     (tipus === "LIMIT_AVAILABILITY" && participant && diesSetmana.length && dispInici < dispFi);
 

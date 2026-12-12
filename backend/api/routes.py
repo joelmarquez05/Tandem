@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, time, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
@@ -52,6 +52,43 @@ def _err(exc: Exception) -> HTTPException:
     if isinstance(exc, PermissionError):
         return HTTPException(403, str(exc))
     return HTTPException(400, str(exc))
+
+
+def _date(value: str | None) -> date:
+    try:
+        d = date.fromisoformat(value or "")
+        if d.isoformat() == value and 1 < d.year < 9999:
+            return d
+    except ValueError:
+        pass
+    raise HTTPException(400, "Data no vàlida. Utilitza el format AAAA-MM-DD.")
+
+
+def _range(start: str | None, end: str | None) -> tuple[date, date]:
+    first, last = _date(start), _date(end)
+    if not 0 <= (last - first).days <= 366:
+        raise HTTPException(400, "Revisa les dates. L’interval no pot superar un any.")
+    return first, last
+
+
+def _clock(value: str) -> None:
+    try:
+        if tu.iso(tu.parse_datetime(value)) == value:
+            _date(value[:10])
+            return
+    except ValueError:
+        pass
+    raise HTTPException(400, "Indica una data i una hora local en intervals de cinc minuts.")
+
+
+def _hours(start, end):
+    try:
+        if all(isinstance(h, str) and time.fromisoformat(h).isoformat(timespec="minutes") == h for h in (start, end)):
+            if tu.hm_to_units(start) < tu.hm_to_units(end):
+                return
+    except ValueError:
+        pass
+    raise HTTPException(422, "Revisa les hores. La franja ha de ser positiva i en intervals de cinc minuts.")
 
 
 # --- Enriquiment ----------------------------------------------------------------------
@@ -107,15 +144,15 @@ class ClockBody(BaseModel):
 
 @router.post("/simulacio/rellotge")
 def set_clock(body: ClockBody, a: Actor = Depends(actor)):
-    require(a, "coordinacio")
-    prev = state.sim_now()
-    try:
-        tu.parse_datetime(body.at)
-    except ValueError:
-        raise HTTPException(400, "Data no vàlida")
-    state.set_sim_now(body.at)
-    state.audit(a.nom, a.rol, "rellotge", "simulació", f"Data de simulació: {body.at.replace('T', ' ')}.", abans=prev, despres=body.at)
-    return {"sim_now": body.at}
+    with db.transaction():
+        require(a, "coordinacio")
+        prev = state.sim_now()
+        _clock(body.at)
+        if body.at != prev:
+            planning.invalidate_pending()
+        state.set_sim_now(body.at)
+        state.audit(a.nom, a.rol, "rellotge", "simulació", f"Data de simulació: {body.at.replace('T', ' ')}.", abans=prev, despres=body.at)
+        return {"sim_now": body.at}
 
 
 class ResetBody(BaseModel):
@@ -124,14 +161,20 @@ class ResetBody(BaseModel):
 
 @router.post("/simulacio/restablir")
 def reset(body: ResetBody, a: Actor = Depends(actor)):
-    require(a, "coordinacio")
-    snap = db.kv_get(f"snapshot:{body.instantania}")
-    if not snap:
-        raise HTTPException(404, "No hi ha cap instantània amb aquest nom")
-    db.restore_collections(snap)
-    state.set_sim_now(db.kv_get(f"snapshot:{body.instantania}:sim_now", state.sim_now()))
-    state.audit(a.nom, a.rol, "restabliment", "simulació", f"Estat restablert a la instantània «{body.instantania}».")
-    return {"ok": True}
+    with db.transaction():
+        require(a, "coordinacio")
+        if body.instantania not in ("inicial", "pla_validat"):
+            raise HTTPException(404, "Instantània desconeguda")
+        snap = db.kv_get(f"snapshot:{body.instantania}")
+        if not snap:
+            raise HTTPException(404, "No hi ha cap instantània amb aquest nom")
+        db.restore_collections(snap)
+        db.kv_set("alert_state", db.kv_get(f"snapshot:{body.instantania}:alerts", {}))
+        db.kv_set("revision", db.kv_get("revision", 0) + 1)
+        planning.invalidate_pending()
+        state.set_sim_now(db.kv_get(f"snapshot:{body.instantania}:sim_now", state.sim_now()))
+        state.audit(a.nom, a.rol, "restabliment", "simulació", f"Estat restablert a la instantània «{body.instantania}».")
+        return {"ok": True}
 
 
 # --- Protocols ---------------------------------------------------------------------------
@@ -204,6 +247,7 @@ def list_resources():
 
 @router.get("/recursos/{rid}/calendari")
 def resource_calendar(rid: str, desde: str = Query(...), fins: str = Query(...)):
+    _range(desde, fins)
     cal = db.get("calendar", rid)
     if not cal:
         raise HTTPException(404, "Recurs inexistent")
@@ -218,6 +262,7 @@ def resource_calendar(rid: str, desde: str = Query(...), fins: str = Query(...))
 def calendar_day(desde: str, fins: str | None = None):
     """Franges de tots els recursos en un interval de dates (per pintar la disponibilitat a l'agenda)."""
     fins = fins or desde
+    _range(desde, fins)
     out = {}
     for cal in db.all("calendar"):
         out[cal["id"]] = [f for f in cal["franges"] if desde <= f["data"] <= fins]
@@ -236,6 +281,7 @@ def confirm_availability(rid: str, body: ConfirmAvailability, a: Actor = Depends
         raise HTTPException(404, "Recurs inexistent")
     if a.rol == "seccio" and r["seccio"] != a.seccio:
         raise HTTPException(403, f"Només pots confirmar recursos de {a.seccio}")
+    _date(body.fins)
     before = r["disponibilitat_confirmada_fins"]
     r["disponibilitat_confirmada_fins"] = body.fins
     r["disponibilitat_confirmada_at"] = state.sim_now()
@@ -283,8 +329,7 @@ def agenda(
         out.append(b)
     blocks = [b for b in db.all("resource_blocks") if b["inici"][:10] <= fins and b["fi"][:10] >= desde]
     days = []
-    d = date.fromisoformat(desde)
-    end = date.fromisoformat(fins)
+    d, end = _range(desde, fins)
     while d <= end:
         days.append(d.isoformat())
         d += timedelta(days=1)
@@ -357,14 +402,17 @@ class PlanBody(BaseModel):
 
 @router.post("/planificacio")
 def plan(body: PlanBody, a: Actor = Depends(actor)):
-    require(a, "coordinacio")
-    bad = [s for s in body.estrategies if s not in STRATEGIES]
-    if bad or not body.estrategies:
-        raise HTTPException(400, "Estratègia desconeguda")
-    try:
-        return planning.plan_initial(body.participants, body.estrategies, a.nom)
-    except ValueError as exc:
-        raise _err(exc)
+    with db.transaction():
+        require(a, "coordinacio")
+        bad = [s for s in body.estrategies if s not in STRATEGIES]
+        if bad or not body.estrategies or len(set(body.estrategies)) != len(body.estrategies):
+            raise HTTPException(400, "Estratègia desconeguda")
+        if body.participants is not None and (not body.participants or len(set(body.participants))!=len(body.participants) or any(not db.get("participants",k) for k in body.participants)):
+            raise HTTPException(422, "Selecció de participants incorrecta.")
+        try:
+            return planning.plan_initial(body.participants, body.estrategies, a.nom)
+        except ValueError as exc:
+            raise _err(exc)
 
 
 @router.get("/propostes")
@@ -383,6 +431,7 @@ def get_proposal(pid: str):
     world = state.load_world()
     for alt in p.get("alternatives", []):
         alt["reserves"] = _enrich(alt["reserves"], world)
+    p.pop("traceback", None)
     return p
 
 
@@ -394,6 +443,11 @@ class DecisionBody(BaseModel):
 @router.post("/propostes/{pid}/aprovar")
 def approve(pid: str, body: DecisionBody, a: Actor = Depends(actor)):
     require(a, "coordinacio")
+    with db.transaction():
+        return _approve(pid,body,a)
+
+
+def _approve(pid: str, body: DecisionBody, a: Actor):
     p = db.get("proposals", pid)
     if not p:
         raise HTTPException(404, "Proposta inexistent")
@@ -407,18 +461,22 @@ def approve(pid: str, body: DecisionBody, a: Actor = Depends(actor)):
     if p["tipus"] == "planificacio":
         db.kv_set("snapshot:pla_validat", db.collections_snapshot(DYNAMIC_COLLECTIONS))
         db.kv_set("snapshot:pla_validat:sim_now", state.sim_now())
+        db.kv_set("snapshot:pla_validat:alerts", db.kv_get("alert_state", {}))
     return result
 
 
 @router.post("/propostes/{pid}/rebutjar")
 def reject(pid: str, body: DecisionBody, a: Actor = Depends(actor)):
-    require(a, "coordinacio")
-    p = db.get("proposals", pid)
-    if not p:
-        raise HTTPException(404, "Proposta inexistent")
-    planning.reject_proposal(p, a.nom, body.motiu)
-    incidents.on_proposal_closed(p, a.nom, approved=False)
-    return {"ok": True}
+    with db.transaction():
+        require(a, "coordinacio")
+        p = db.get("proposals", pid)
+        if not p:
+            raise HTTPException(404, "Proposta inexistent")
+        if p["estat"] != "pendent_validacio":
+            raise HTTPException(409, "La proposta ja no està pendent de validació")
+        planning.reject_proposal(p, a.nom, body.motiu)
+        incidents.on_proposal_closed(p, a.nom, approved=False)
+        return {"ok": True}
 
 
 # --- Incidències -------------------------------------------------------------------------
@@ -450,11 +508,12 @@ def get_incident(iid: str):
 
 @router.post("/incidencies/escenari/{sid}")
 def incident_from_scenario(sid: str, a: Actor = Depends(actor)):
-    require(a, "coordinacio")
-    try:
-        return incidents.create_from_scenario(sid, a.nom)
-    except ValueError as exc:
-        raise _err(exc)
+    with db.transaction():
+        require(a, "coordinacio")
+        try:
+            return incidents.create_from_scenario(sid, a.nom)
+        except ValueError as exc:
+            raise _err(exc)
 
 
 class IncidentBody(BaseModel):
@@ -476,13 +535,41 @@ class IncidentBody(BaseModel):
 
 @router.post("/incidencies")
 def create_incident(body: IncidentBody, a: Actor = Depends(actor)):
-    require(a, "coordinacio", "seccio")
-    if a.rol == "seccio" and body.tipus not in ("RESOURCE_ABSENCE", "BLOCK_RESOURCE"):
-        raise HTTPException(403, "Una secció només pot registrar canvis de disponibilitat dels seus recursos")
-    try:
-        return incidents.create_custom(body.model_dump(exclude_none=True), a.nom, a.rol, a.seccio)
-    except (ValueError, KeyError, PermissionError) as exc:
-        raise _err(exc)
+    with db.transaction():
+        require(a, "coordinacio", "seccio")
+        if a.rol == "seccio" and body.tipus not in ("RESOURCE_ABSENCE", "BLOCK_RESOURCE"):
+            raise HTTPException(403, "Una secció només pot registrar canvis de disponibilitat dels seus recursos")
+        if body.trigger_at is not None:
+            _clock(body.trigger_at)
+        if body.tipus in ("BLOCK_RESOURCE", "RESOURCE_ABSENCE"):
+            if not body.resource_id:
+                raise HTTPException(422, "Cal especificar el recurs.")
+            _range(body.data_inici, body.data_fi or body.data_inici)
+            _hours(body.inici or "00:00", body.fi or "23:55")
+        elif body.tipus == "CANCEL_APPOINTMENT":
+            booking = db.get("bookings", body.booking_id) if body.booking_id else None
+            if not booking or booking["estat"] != "confirmada" or booking["inici"] < max(state.sim_now(), body.trigger_at or ""):
+                raise HTTPException(422, "Selecciona una cita confirmada i futura.")
+        elif body.tipus in ("RESULT_DELAY", "LIMIT_AVAILABILITY"):
+            person = db.get("participants", body.participant_id) if body.participant_id else None
+            if not person:
+                raise HTTPException(422, "Selecciona un participant de l’assaig.")
+            if body.tipus == "LIMIT_AVAILABILITY":
+                if not body.disponibilitat:
+                    raise HTTPException(422, "Cal especificar almenys una franja.")
+                for slot in body.disponibilitat:
+                    day = slot.get("dia_setmana")
+                    if type(day) is not int or day not in range(1, 8):
+                        raise HTTPException(422, "Dia de la setmana incorrecte.")
+                    _hours(slot.get("inici"), slot.get("fi"))
+            else:
+                tasks = state.load_world().for_participant(body.participant_id).required_tasks(person)
+                if (body.visit_id, body.activity_id) not in tasks or not 1 <= (body.dies or 0) <= 365:
+                    raise HTTPException(422, "Revisa la visita, l’activitat i els dies de retard.")
+        try:
+            return incidents.create_custom(body.model_dump(exclude_none=True), a.nom, a.rol, a.seccio)
+        except (ValueError, KeyError, PermissionError) as exc:
+            raise _err(exc)
 
 
 class SimulateBody(BaseModel):
@@ -491,11 +578,22 @@ class SimulateBody(BaseModel):
 
 @router.post("/incidencies/{iid}/simular")
 def simulate(iid: str, body: SimulateBody, a: Actor = Depends(actor)):
-    require(a, "coordinacio")
-    try:
-        return incidents.simulate(iid, body.estrategies, a.nom)
-    except ValueError as exc:
-        raise _err(exc)
+    with db.transaction():
+        require(a, "coordinacio")
+        if not body.estrategies or not set(body.estrategies)<=set(STRATEGIES) or len(set(body.estrategies))!=len(body.estrategies):
+            raise HTTPException(422, "Estratègies incorrectes.")
+        try:
+            return incidents.simulate(iid, body.estrategies, a.nom)
+        except ValueError as exc:
+            raise _err(exc)
+
+
+def _open_incident(iid: str):
+    inc = db.get("incidents", iid)
+    if not inc:
+        raise HTTPException(404, "Incidència inexistent")
+    if inc["estat"] in ("resolta", "descartada"):
+        raise HTTPException(409, "La incidència ja està tancada")
 
 
 class NoteBody(BaseModel):
@@ -504,14 +602,18 @@ class NoteBody(BaseModel):
 
 @router.post("/incidencies/{iid}/escalar")
 def escalate(iid: str, body: NoteBody, a: Actor = Depends(actor)):
-    require(a, "coordinacio")
-    return incidents.escalate(iid, a.nom, body.nota)
+    with db.transaction():
+        require(a, "coordinacio")
+        _open_incident(iid)
+        return incidents.escalate(iid, a.nom, body.nota)
 
 
 @router.post("/incidencies/{iid}/descartar")
 def discard(iid: str, body: NoteBody, a: Actor = Depends(actor)):
-    require(a, "coordinacio")
-    return incidents.discard(iid, a.nom, body.nota)
+    with db.transaction():
+        require(a, "coordinacio")
+        _open_incident(iid)
+        return incidents.discard(iid, a.nom, body.nota)
 
 
 # --- Sol·licituds i portal del participant ------------------------------------------------
@@ -534,18 +636,21 @@ def list_requests():
 
 @router.post("/sollicituds")
 def create_request(body: RequestBody, a: Actor = Depends(actor)):
-    require(a, "participant", "coordinacio")
-    pid = a.participant_id
-    if body.booking_id:
-        b = db.get("bookings", body.booking_id)
-        if not b:
-            raise HTTPException(404, "Cita inexistent")
-        if a.rol == "participant" and b["participant_id"] != pid:
-            raise HTTPException(403, "Només pots demanar canvis de les teves cites")
-        pid = b["participant_id"]
-    if not pid:
-        raise HTTPException(400, "Cal indicar el participant")
-    return incidents.create_request(pid, body.booking_id, body.tipus, body.motiu, body.preferencia)
+    with db.transaction():
+        require(a, "participant", "coordinacio")
+        pid = a.participant_id
+        if body.booking_id:
+            b = db.get("bookings", body.booking_id)
+            if not b:
+                raise HTTPException(404, "Cita inexistent")
+            if a.rol == "participant" and b["participant_id"] != pid:
+                raise HTTPException(403, "Només pots demanar canvis de les teves cites")
+            if b["estat"] != "confirmada" or b["inici"] < state.sim_now():
+                raise HTTPException(409, "La cita ja no es pot modificar.")
+            pid = b["participant_id"]
+        if not pid or not db.get("participants", pid):
+            raise HTTPException(400, "Cal indicar el participant")
+        return incidents.create_request(pid, body.booking_id, body.tipus, body.motiu, body.preferencia)
 
 
 class ManageRequest(BaseModel):
@@ -554,25 +659,32 @@ class ManageRequest(BaseModel):
 
 @router.post("/sollicituds/{rid}/gestionar")
 def manage_request(rid: str, body: ManageRequest, a: Actor = Depends(actor)):
-    require(a, "coordinacio")
-    try:
-        return incidents.request_to_incident(rid, a.nom, body.abast)
-    except ValueError as exc:
-        raise _err(exc)
+    with db.transaction():
+        require(a, "coordinacio")
+        try:
+            return incidents.request_to_incident(rid, a.nom, body.abast)
+        except ValueError as exc:
+            raise _err(exc)
 
 
 @router.post("/cites/{bid}/confirmar")
 def confirm_booking(bid: str, a: Actor = Depends(actor)):
-    b = db.get("bookings", bid)
-    if not b:
-        raise HTTPException(404, "Cita inexistent")
-    if a.rol == "participant" and b["participant_id"] != a.participant_id:
-        raise HTTPException(403, "Només pots confirmar les teves cites")
-    b["confirmada_participant"] = True
-    b["confirmada_participant_at"] = state.sim_now()
-    db.put("bookings", bid, b)
-    state.audit(a.nom, a.rol, "confirmacio_assistencia", f"cita {bid}", f"{b['participant_id']} confirma l'assistència.", refs={"participant_id": b["participant_id"], "booking_id": bid})
-    return b
+    with db.transaction():
+        require(a, "participant", "coordinacio")
+        b = db.get("bookings", bid)
+        if not b:
+            raise HTTPException(404, "Cita inexistent")
+        if a.rol == "participant" and b["participant_id"] != a.participant_id:
+            raise HTTPException(403, "Només pots confirmar les teves cites")
+        if b["estat"] != "confirmada" or b["inici"] < state.sim_now():
+            raise HTTPException(409,"La cita ja no es pot confirmar.")
+        if b.get("confirmada_participant"):
+            return b
+        b["confirmada_participant"] = True
+        b["confirmada_participant_at"] = state.sim_now()
+        db.put("bookings", bid, b)
+        state.audit(a.nom, a.rol, "confirmacio_assistencia", f"cita {bid}", f"{b['participant_id']} confirma l'assistència.", refs={"participant_id": b["participant_id"], "booking_id": bid})
+        return b
 
 
 @router.get("/portal/{pid}")
@@ -641,14 +753,24 @@ def visit_draft(pid: str, visit_id: str, body: VisitBody, a: Actor = Depends(act
 
 @router.post("/visites/{pid}/{visit_id}/desar")
 def visit_save(pid: str, visit_id: str, body: VisitBody, a: Actor = Depends(actor)):
-    require(a, "professional", "coordinacio")
-    return visits.save_record(pid, visit_id, body.model_dump(), a.nom, a.rol)
+    with db.transaction():
+        require(a, "professional", "coordinacio")
+        try:
+            visits.visit_template(pid, visit_id, body.rol)
+            return visits.save_record(pid, visit_id, body.model_dump(), a.nom, a.rol)
+        except ValueError as exc:
+            raise _err(exc)
 
 
 @router.post("/visites/{pid}/{visit_id}/validar")
 def visit_validate(pid: str, visit_id: str, body: VisitBody, a: Actor = Depends(actor)):
-    require(a, "professional", "coordinacio")
-    try:
-        return visits.validate_record(pid, visit_id, body.model_dump(), a.nom, a.rol)
-    except ValueError as exc:
-        raise _err(exc)
+    with db.transaction():
+        require(a, "professional", "coordinacio")
+        try:
+            result = visits.validate_record(pid, visit_id, body.model_dump(), a.nom, a.rol)
+            if result["procediments_actualitzats"]:
+                planning.invalidate_pending()
+                db.kv_set("revision", db.kv_get("revision", 0) + 1)
+            return result
+        except ValueError as exc:
+            raise _err(exc)
