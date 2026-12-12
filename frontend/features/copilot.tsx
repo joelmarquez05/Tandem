@@ -243,7 +243,22 @@ function toolExample(tool: Tool, path: string) {
     args.participant = id;
   return args;
 }
-function prompts(path: string) {
+/** Qui fa servir l’assistent: coordinació hi té totes les eines; la resta, la conversa. */
+export type PerfilCopilot = "coordinacio" | "equip" | "participant";
+
+function prompts(path: string, perfil: PerfilCopilot) {
+  if (perfil === "participant")
+    return [
+      "Quan és la meva propera visita i quant durarà?",
+      "On he d’anar el dia de la visita?",
+      "Com puc canviar una cita?",
+    ];
+  if (perfil === "equip")
+    return [
+      "Quines cites hi ha aquesta setmana?",
+      "Quines regles s’apliquen als trasllats? Cita la pàgina del protocol.",
+      "Explica la visita de selecció i les seves activitats.",
+    ];
   const [, area, id] = path.split("/");
   const contextual: Record<string, string> = {
     propostes: id
@@ -272,12 +287,15 @@ export function Copilot({
   close,
   study,
   path,
+  perfil = "coordinacio",
 }: {
   open: boolean;
   close: () => void;
   study: string;
   path: string;
+  perfil?: PerfilCopilot;
 }) {
+  const coord = perfil === "coordinacio";
   const { data: info, error } = useApi<{ tools: Tool[]; configured: boolean }>(
     open ? "/api/ai/info" : null,
   );
@@ -390,7 +408,7 @@ export function Copilot({
     <Calaix obert={open} tancar={close} titol="Flow AI">
       <div className="copilot">
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span className="font-bold">{study} · GPT-6 Luna</span>
+          <span className="font-bold">{coord ? `${study} · GPT-6 Luna` : study}</span>
           <button
             className="flex items-center gap-1"
             disabled={busy}
@@ -415,9 +433,14 @@ export function Copilot({
             <div className="my-3">
               <Sparkles size={32} className="mb-4 text-ruta" />
               <h3 className="mb-4 text-2xl font-bold tracking-tight">
-                Què vols explorar?
+                {perfil === "participant" ? "En què et puc ajudar?" : "Què vols explorar?"}
               </h3>
-              {prompts(path).map((p) => (
+              {perfil === "participant" && (
+                <p className="mb-4 text-tinta-2">
+                  Pregunta pels teus dies de visita, on has d’anar o com demanar un canvi. Els dubtes de salut, consulta’ls sempre amb l’equip.
+                </p>
+              )}
+              {prompts(path, perfil).map((p) => (
                 <button
                   key={p}
                   className="mb-2 flex w-full items-center justify-between gap-4 rounded-xl border border-linia bg-white p-4 text-left hover:border-ruta"
@@ -441,7 +464,7 @@ export function Copilot({
                   : "mb-5"
               }
             >
-              {l.traces?.map((t, j) => (
+              {coord && l.traces?.map((t, j) => (
                 <TraceView
                   key={j}
                   trace={t}
@@ -476,7 +499,9 @@ export function Copilot({
         )}
         {info && !info.configured && (
           <p className="text-sm">
-            Sense clau d’OpenAI. Les eines locals estan disponibles.
+            {coord
+              ? "Sense clau d’OpenAI. Les eines locals estan disponibles."
+              : "L’assistent encara no està configurat en aquest servidor. Mentrestant, pots contactar amb l’equip."}
           </p>
         )}
         {warning && (
@@ -484,6 +509,7 @@ export function Copilot({
             {warning}
           </p>
         )}
+        {coord && (
         <div className="flex items-center gap-2">
           <SlidersHorizontal size={17} />
           <select
@@ -510,6 +536,7 @@ export function Copilot({
             </optgroup>
           </select>
         </div>
+        )}
         {tool && <p className="text-sm text-tinta-2">{tool.description}</p>}
         <div className="rounded-2xl border border-linia-forta bg-white p-3 focus-within:border-ruta">
           <textarea
@@ -533,10 +560,18 @@ export function Copilot({
                 void send();
               }
             }}
-            placeholder="Pregunta per l’assaig o descriu un canvi…"
+            placeholder={
+              perfil === "participant"
+                ? "Escriu la teva pregunta…"
+                : coord
+                  ? "Pregunta per l’assaig o descriu un canvi…"
+                  : "Pregunta per l’assaig o pel protocol…"
+            }
           />
           <div className="flex items-center justify-between gap-2">
-            {plans.length ? (
+            {!coord ? (
+              <span />
+            ) : plans.length ? (
               <button onClick={() => setPlans([])}>
                 Treu els plans ({plans.length})
               </button>
@@ -608,8 +643,9 @@ export function Copilot({
           </div>
         </div>
         <p className="text-xs text-tinta-3">
-          Només dades sintètiques. L’assistent usa OpenAI. Cap canvi d’agenda
-          sense validació.
+          {perfil === "participant"
+            ? "Respostes automàtiques amb dades de prova. No substitueixen l’equip de l’estudi."
+            : "Només dades sintètiques. L’assistent usa OpenAI. Cap canvi d’agenda sense validació."}
         </p>
       </div>
     </Calaix>

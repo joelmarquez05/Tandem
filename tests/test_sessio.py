@@ -71,3 +71,27 @@ def test_comptes_de_demostracio(client):
     usuaris = [c["usuari"] for c in data["comptes"]]
     assert "coordinacio" in usuaris and "p001" in usuaris and "p002" not in usuaris
     assert all("hash" not in c for c in data["comptes"])
+
+
+def test_assistent_del_participant(client):
+    """L'assistent d'un participant només llegeix la seva pròpia agenda."""
+    from ai.participant import ParticipantToolkit
+    from services import auth
+
+    portal = client.get("/api/portal/P001", headers=login(client, "p001")).json()
+    token = auth.CURRENT_USER.set(auth.users()["p001"])
+    try:
+        kit = ParticipantToolkit()
+        visites = kit.run("les_meves_visites", {})["jornades"]
+        assert [j["data"] for j in visites] == [j["data"] for j in portal["jornades"]]
+        assert "P001" in kit.instructions and "P002" not in kit.instructions
+        assert kit.run("contacte", {}) == portal["contacte"]
+        assert set(kit.registry) == {"les_meves_visites", "les_meves_sollicituds", "contacte"}
+    finally:
+        auth.CURRENT_USER.reset(token)
+    token = auth.CURRENT_USER.set(auth.users()["coordinacio"])
+    try:
+        with pytest.raises(PermissionError):
+            ParticipantToolkit()
+    finally:
+        auth.CURRENT_USER.reset(token)

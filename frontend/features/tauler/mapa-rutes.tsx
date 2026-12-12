@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { FotoParticipant } from "@/components/imatges";
 import { useMemo } from "react";
 import { dataNum, diesEntre, mesCurt, parseData, sumaDies } from "@/lib/format";
 import { ESTAT_VISITA, FASE } from "@/lib/etiquetes";
@@ -59,7 +60,7 @@ export function MapaRutes({ participants, avui }: { participants: ParticipantRes
     <div className="overflow-x-auto">
       <div className="min-w-[860px]">
         {/* Eix de mesos */}
-        <div className="grid grid-cols-[11rem_1fr_6.5rem] items-end gap-4 px-5">
+        <div className="grid grid-cols-[13rem_1fr_6.5rem] items-end gap-4 px-5">
           <span />
           <div className="relative h-7">
             {mesos.map((m) => (
@@ -80,7 +81,7 @@ export function MapaRutes({ participants, avui }: { participants: ParticipantRes
 
         <ol className="traca relative mt-1">
           {/* Línia d'avui travessant totes les rutes */}
-          <div className="pointer-events-none absolute inset-y-0 grid w-full grid-cols-[11rem_1fr_6.5rem] gap-4 px-5" aria-hidden>
+          <div className="pointer-events-none absolute inset-y-0 grid w-full grid-cols-[13rem_1fr_6.5rem] gap-4 px-5" aria-hidden>
             <span />
             <div className="relative">
               <span className="absolute inset-y-0 border-l-2 border-ruta/60" style={{ left: avuiX }} />
@@ -94,14 +95,17 @@ export function MapaRutes({ participants, avui }: { participants: ParticipantRes
               <li key={p.id}>
                 <Link
                   href={`/participants/${p.id}`}
-                  className="group grid grid-cols-[11rem_1fr_6.5rem] items-center gap-4 border-t border-linia px-5 py-2.5 hover:bg-paper/70 focus-visible:bg-paper"
+                  className="group grid grid-cols-[13rem_1fr_6.5rem] items-center gap-4 border-t border-linia px-5 py-2.5 hover:bg-paper/70 focus-visible:bg-paper"
                   aria-label={`${p.id}, ${FASE[p.fase].text}, ${prog} de ${p.activitats_total} activitats programades`}
                 >
-                  <span className="flex flex-col">
+                  <span className="flex items-center gap-3">
+                    <FotoParticipant id={p.id} mida="sm" />
+                    <span className="flex flex-col">
                     <span className="tabular font-bold group-hover:text-ruta">{p.id}</span>
                     <span className="text-xs text-tinta-2">
                       {FASE[p.fase].text}
                       {p.d0 ? <span className="text-tinta-3">, D0 {dataNum(p.d0, false)}</span> : <span className="text-tinta-3">, sense D0</span>}
+                    </span>
                     </span>
                   </span>
                   <span className="relative h-8">

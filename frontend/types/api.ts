@@ -391,6 +391,8 @@ export interface EstatGeneral {
     incidencies_obertes: number;
     propostes_pendents: number;
     sollicituds_pendents: number;
+    /** Incidències obertes, propostes soltes i sol·licituds: el que mostra «Cal decidir». */
+    decisions_pendents: number;
   };
   instantanies: { inicial: boolean; pla_validat: boolean };
   estrategies: Estrategia[];

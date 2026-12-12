@@ -1,12 +1,14 @@
 "use client";
 
+import { ChevronDown, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { avisar, Avis, Boto, Capcalera, Carregant, Codi, controlCls, ErrorCaixa, Estat, Panell, Pestanyes } from "@/components/ui";
-import { Comparacio, motiuRecomanada } from "@/features/planificacio/comparacio";
+import { avisar, Avis, Boto, Capcalera, Carregant, Codi, controlCls, cx, ErrorCaixa, Estat, Panell, Pestanyes } from "@/components/ui";
+import { Comparacio, motiuRecomanada, TriaAlternatives } from "@/features/planificacio/comparacio";
 import { LlistaCauses, Progres } from "@/features/planificacio/comu";
 import { Canvis, ResultatsParticipants, Violacions, type NomsActivitat } from "@/features/planificacio/detall";
+import { Cares } from "@/features/planificacio/visual";
 import { apiSend, refrescarTot, useApi } from "@/lib/api";
 import { ESTAT_PROPOSTA } from "@/lib/etiquetes";
 import { dataHora, plural } from "@/lib/format";
@@ -32,24 +34,21 @@ export default function PropostaPage() {
 
   const [triada, setTriada] = useState<string | null>(null);
   const [vista, setVista] = useState<Vista>("canvis");
+  const [mesIndicadors, setMesIndicadors] = useState(false);
+  const [detallInviable, setDetallInviable] = useState(false);
   const [motiu, setMotiu] = useState("");
   const [nota, setNota] = useState("");
   const [enviant, setEnviant] = useState<string | null>(null);
   const [errAccio, setErrAccio] = useState<unknown>(null);
 
-  const seleccionada = triada ?? p?.recomanada ?? p?.alternatives[0]?.id ?? null;
+  const seleccionada = triada ?? p?.alternativa_aprovada ?? p?.recomanada ?? p?.alternatives[0]?.id ?? null;
   const alt = p?.alternatives.find((a) => a.id === seleccionada);
 
   if (error) return <ErrorCaixa error={error} />;
   if (!p) return <Carregant text="Carregant la proposta…" />;
 
   const e = ESTAT_PROPOSTA[p.estat];
-  const tornar = p.incident_id
-    ? {
-        href: `/incidencies/${p.incident_id}`,
-        text: `Incidència ${p.incident_id}`,
-      }
-    : { href: "/planificacio", text: "Planificar visites" };
+  const tornar = p.incident_id ? { href: `/incidencies/${p.incident_id}`, text: `Incidència ${p.incident_id}` } : { href: "/planificacio", text: "Planificació" };
   const obert = p.estat === "pendent_validacio";
 
   async function accio(tipus: "aprovar" | "rebutjar" | "escalar") {
@@ -57,15 +56,10 @@ export default function PropostaPage() {
     setErrAccio(null);
     try {
       if (tipus === "escalar") {
-        await apiSend("POST", `/api/incidencies/${p!.incident_id}/escalar`, {
-          nota,
-        });
+        await apiSend("POST", `/api/incidencies/${p!.incident_id}/escalar`, { nota });
         avisar("Incidència escalada a coordinació");
       } else {
-        await apiSend("POST", `/api/propostes/${p!.id}/${tipus}`, {
-          alternativa: seleccionada,
-          motiu,
-        });
+        await apiSend("POST", `/api/propostes/${p!.id}/${tipus}`, { alternativa: seleccionada, motiu });
         avisar(tipus === "aprovar" ? "Proposta validada i agenda actualitzada" : "Proposta rebutjada", tipus === "aprovar" ? "valid" : "neutre");
       }
       await mutate();
@@ -77,7 +71,7 @@ export default function PropostaPage() {
     }
   }
 
-  // Resum de conseqüències abans de validar
+  // Conseqüències de l'alternativa triada, abans de validar
   const canvis = alt?.canvis ?? [];
   const confirmadesMogudes = canvis.filter((c) => (c.tipus === "moguda" || c.tipus === "cancel·lada") && c.estat_previ === "confirmada");
   const partsAfectats = new Set(canvis.filter((c) => c.tipus !== "mantinguda").map((c) => c.participant_id));
@@ -86,25 +80,39 @@ export default function PropostaPage() {
   const totesInviables = p.alternatives.length > 0 && p.alternatives.every((a) => a.estat === "inviable");
   const vistaEf: Vista = totesInviables && vista === "canvis" ? "participants" : vista;
   const causesInviable = p.estat === "inviable" ? agruparCauses(p.alternatives[0]?.participants ?? []) : [];
+  const rec = p.alternatives.find((a) => a.id === p.recomanada);
 
   return (
     <>
       <Capcalera
         tornar={tornar}
-        titol={p.titol}
+        titol={p.tipus === "planificacio" ? p.titol : `Reprogramació de la incidència ${p.incident_id}`}
         subtitol={
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <Cares ids={p.participants} max={10} />
+            <span>
+              {plural(p.participants.length, "participant", "participants")}, calculada el {dataHora(p.creat_at)}.
+            </span>
+          </span>
+        }
+        accions={
           <>
-            {p.tipus === "planificacio" ? "Planificació" : "Reprogramació"} creada el {dataHora(p.creat_at)} per {p.creat_per}. {plural(p.participants.length, "participant", "participants")}.
+            <Estat to={e.to}>{e.text}</Estat>
+            {p.alternatives.length > 0 && (
+              <Boto onClick={() => window.dispatchEvent(new Event("tandem:copilot"))}>
+                <Sparkles size={16} aria-hidden="true" />
+                Explica la proposta amb Flow AI
+              </Boto>
+            )}
           </>
         }
-        accions={<><Estat to={e.to}>{e.text}</Estat>{pot&&p.alternatives.length>0&&<Boto variant="principal" onClick={()=>window.dispatchEvent(new Event("tandem:copilot"))}>Explica la proposta amb Flow AI</Boto>}</>}
       />
 
       {p.estat === "calculant" && (
         <Panell className="max-w-xl">
           <div className="space-y-3 px-5 py-5">
             <p className="font-semibold">Calculant les alternatives</p>
-            <p className="text-sm text-tinta-2">El motor prova cada estratègia participant per participant i verifica les regles del protocol.</p>
+            <p className="text-sm text-tinta-2">El motor prova cada estratègia participant per participant i comprova les regles del protocol.</p>
             <Progres fet={p.progres.fet} total={p.progres.total} />
           </div>
         </Panell>
@@ -113,11 +121,10 @@ export default function PropostaPage() {
       {p.estat === "error" && <ErrorCaixa error={`El càlcul ha fallat: ${p.error ?? "error desconegut"}`} />}
 
       {p.estat === "inviable" && (
-        <Panell titol="No s’ha trobat una agenda vàlida" className="mb-6">
+        <Panell titol="No hi ha cap agenda vàlida" className="mb-6">
           <div className="space-y-4 px-5 py-4">
             <p className="max-w-prose text-sm text-tinta-2">
-              Cap estratègia ha trobat una agenda que compleixi totes les regles. Tàndem manté les finestres i totes les activitats obligatòries. Cal valorar més capacitat (franges extraordinàries
-              autoritzades) o redistribuir recursos.
+              Cap estratègia compleix totes les regles. Tàndem no relaxa les finestres ni treu activitats obligatòries: cal més capacitat (franges extraordinàries autoritzades) o redistribuir recursos.
             </p>
             <LlistaCauses causes={causesInviable} />
             {p.incident_id && pot && (
@@ -142,64 +149,63 @@ export default function PropostaPage() {
         </Panell>
       )}
 
-      {p.alternatives.length > 0 && (
-        <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_22rem]">
-          <div className="min-w-0 space-y-6">
-            {!totesInviables && (
-              <Panell titol="Comparació d'alternatives">
-                <Comparacio alternatives={p.alternatives} seleccionada={seleccionada} triar={setTriada} recomanada={p.recomanada} />
-                {p.recomanada && (
-                  <p className="border-t border-linia px-5 py-3 text-sm text-tinta-2">
-                    <span className="font-semibold text-tinta">Per què es recomana «{p.alternatives.find((a) => a.id === p.recomanada)?.nom}»:</span> {motiuRecomanada(p.tipus)}
-                  </p>
-                )}
-              </Panell>
-            )}
+      {totesInviables && alt && (
+        <div>
+          <button type="button" aria-expanded={detallInviable} onClick={() => setDetallInviable(!detallInviable)} className="inline-flex items-center gap-1 text-sm font-semibold text-ruta hover:underline">
+            Detall per participant
+            <ChevronDown size={15} aria-hidden="true" className={cx("transition-transform", detallInviable && "rotate-180")} />
+          </button>
+          {detallInviable && (
+            <Panell className="mt-3">
+              <div className="px-5 pt-3">
+                <Pestanyes<Vista>
+                  etiqueta="Detall de l'alternativa"
+                  valor={vistaEf}
+                  canviar={setVista}
+                  opcions={[
+                    { id: "participants", text: "Participants", compte: alt.participants?.length },
+                    { id: "regles", text: "Regles", compte: (alt.violacions ?? []).length },
+                  ]}
+                />
+              </div>
+              {vistaEf === "participants" && <ResultatsParticipants alt={alt} />}
+              {vistaEf === "regles" && <Violacions alt={alt} />}
+            </Panell>
+          )}
+        </div>
+      )}
 
-            {alt && (
-              <Panell>
-                <div className="px-5 pt-3">
-                  <Pestanyes<Vista>
-                    etiqueta="Detall de l'alternativa"
-                    valor={vistaEf}
-                    canviar={setVista}
-                    opcions={[
-                      ...(totesInviables
-                        ? []
-                        : [
-                            {
-                              id: "canvis" as const,
-                              text: "Canvis a l'agenda",
-                              compte: canvis.filter((c) => c.tipus !== "mantinguda").length,
-                            },
-                          ]),
-                      {
-                        id: "participants",
-                        text: "Participants",
-                        compte: alt.participants?.length,
-                      },
-                      {
-                        id: "regles",
-                        text: "Comprovació de regles",
-                        compte: (alt.violacions ?? []).length,
-                      },
-                    ]}
-                  />
-                </div>
-                {vistaEf === "canvis" && <Canvis alt={alt} noms={noms} />}
-                {vistaEf === "participants" && <ResultatsParticipants alt={alt} />}
-                {vistaEf === "regles" && <Violacions alt={alt} />}
+      {p.alternatives.length > 0 && !totesInviables && (
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]">
+          <section aria-label="Alternatives" className="min-w-0 xl:col-start-1">
+            <TriaAlternatives alternatives={p.alternatives} tipus={p.tipus} seleccionada={seleccionada} triar={setTriada} recomanada={p.recomanada} />
+            <div className="mt-3 flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+              {rec ? (
+                <p className="max-w-prose text-sm text-tinta-2">
+                  <span className="font-semibold text-tinta">Es recomana «{rec.nom}»</span> perquè {motiuRecomanada(p.tipus).charAt(0).toLowerCase() + motiuRecomanada(p.tipus).slice(1)}
+                </p>
+              ) : (
+                <span />
+              )}
+              <button type="button" aria-expanded={mesIndicadors} onClick={() => setMesIndicadors(!mesIndicadors)} className="inline-flex items-center gap-1 text-sm font-semibold text-ruta hover:underline">
+                Més indicadors
+                <ChevronDown size={15} aria-hidden="true" className={cx("transition-transform", mesIndicadors && "rotate-180")} />
+              </button>
+            </div>
+            {mesIndicadors && (
+              <Panell className="mt-3">
+                <Comparacio alternatives={p.alternatives} seleccionada={seleccionada} triar={setTriada} recomanada={p.recomanada} />
               </Panell>
             )}
-          </div>
+          </section>
 
           {alt && (
-            <aside className="2xl:sticky 2xl:top-20 2xl:self-start">
+            <aside className="xl:sticky xl:top-20 xl:col-start-2 xl:row-span-2 xl:row-start-1">
               <Panell titol={obert ? "Decisió" : "Estat de la proposta"}>
                 <div className="space-y-4 px-5 py-4">
                   <div>
-                    <p className="text-sm text-tinta-2">Alternativa triada</p>
-                    <p className="text-lg font-semibold">{alt.nom}</p>
+                    <p className="text-sm text-tinta-2">{p.estat === "aprovada" && alt.id === p.alternativa_aprovada ? "Alternativa aplicada" : "Alternativa triada"}</p>
+                    <p className="text-lg font-bold tracking-tight">{alt.nom}</p>
                   </div>
                   {alt.estat !== "inviable" && (
                     <ul className="space-y-1.5 text-sm">
@@ -215,7 +221,6 @@ export default function PropostaPage() {
                       </li>
                       <li>{resumCanvis(alt.metriques.cites_noves, alt.metriques.cites_mogudes, partsAfectats.size)}</li>
                       {altres.length > 0 && <li className="font-semibold text-pendent">També canvia l&apos;agenda de {altres.join(", ")}.</li>}
-                      {alt.metriques.recursos_afectats.length > 0 && <li className="text-tinta-2">Recursos amb canvis: {alt.metriques.recursos_afectats.join(", ")}.</li>}
                       {alt.estat === "parcial" && <li className="font-semibold text-conflicte">Alguns participants no tenen agenda vàlida i conserven les cites actuals.</li>}
                     </ul>
                   )}
@@ -232,20 +237,25 @@ export default function PropostaPage() {
                         </label>
                         <textarea
                           id="motiu"
-                          rows={3}
+                          rows={2}
                           className={controlCls}
                           value={motiu}
                           onChange={(ev) => setMotiu(ev.target.value)}
-                          placeholder="Per exemple: s'ha parlat amb el participant i hi està d'acord"
+                          placeholder="Per exemple: el participant hi està d'acord"
                         />
                       </div>
                       <ErrorCaixa error={errAccio} />
                       <div className="flex flex-col gap-2">
-                        <Boto variant="principal" disabled={!!enviant || alt.estat === "inviable" || (p.tipus==="reprogramacio" && alt.estat==="parcial") || conflictes > 0} carregant={enviant === "aprovar"} onClick={() => accio("aprovar")}>
+                        <Boto
+                          variant="principal"
+                          disabled={!!enviant || alt.estat === "inviable" || (p.tipus === "reprogramacio" && alt.estat === "parcial") || conflictes > 0}
+                          carregant={enviant === "aprovar"}
+                          onClick={() => accio("aprovar")}
+                        >
                           Validar i aplicar
                         </Boto>
                         <Boto variant="secundari" carregant={enviant === "rebutjar"} onClick={() => accio("rebutjar")}>
-                          Rebutjar proposta
+                          Rebutjar
                         </Boto>
                       </div>
                       <p className="text-xs text-tinta-3">En validar, s&apos;actualitzen les agendes i s&apos;avisa els participants i les seccions afectades.</p>
@@ -257,6 +267,26 @@ export default function PropostaPage() {
               </Panell>
             </aside>
           )}
+
+          {alt && (
+            <Panell className="min-w-0 xl:col-start-1">
+              <div className="px-5 pt-3">
+                <Pestanyes<Vista>
+                  etiqueta="Detall de l'alternativa"
+                  valor={vistaEf}
+                  canviar={setVista}
+                  opcions={[
+                    { id: "canvis", text: "Canvis a l'agenda", compte: canvis.filter((c) => c.tipus !== "mantinguda").length },
+                    { id: "participants", text: "Participants", compte: alt.participants?.length },
+                    { id: "regles", text: "Regles", compte: (alt.violacions ?? []).length },
+                  ]}
+                />
+              </div>
+              {vistaEf === "canvis" && <Canvis alt={alt} noms={noms} />}
+              {vistaEf === "participants" && <ResultatsParticipants alt={alt} />}
+              {vistaEf === "regles" && <Violacions alt={alt} />}
+            </Panell>
+          )}
         </div>
       )}
     </>
@@ -266,9 +296,8 @@ export default function PropostaPage() {
 function DecisioPresa({ p, pot }: { p: Proposta; pot: boolean }) {
   if (p.estat === "aprovada")
     return (
-      <Avis to="valid" titol="Proposta validada">
-        {p.aprovada_per} va aplicar l&apos;alternativa «{p.alternatives.find((a) => a.id === p.alternativa_aprovada)?.nom ?? p.alternativa_aprovada}
-        ».
+      <Avis to="valid" titol="Validada">
+        {p.aprovada_per} va aplicar «{p.alternatives.find((a) => a.id === p.alternativa_aprovada)?.nom ?? p.alternativa_aprovada}».
         {p.motiu && <span className="mt-1 block">Motiu: {p.motiu}</span>}
         <Link href="/historial" className="mt-2 block font-semibold text-ruta hover:underline">
           Veure l&apos;historial de canvis
@@ -276,12 +305,12 @@ function DecisioPresa({ p, pot }: { p: Proposta; pot: boolean }) {
       </Avis>
     );
   if (p.estat === "pendent_validacio" && !pot) return <p className="text-sm text-tinta-2">Pendent que coordinació la validi.</p>;
-  if (p.estat === "obsoleta") return <p className="text-sm text-tinta-2">Han canviat les dades de la simulació o s’ha substituït la proposta. Torna a calcular les alternatives.</p>;
+  if (p.estat === "obsoleta") return <p className="text-sm text-tinta-2">Les dades han canviat des que es va calcular. Torna a calcular les alternatives.</p>;
   if (p.estat === "rebutjada") return <p className="text-sm text-tinta-2">Rebutjada{p.motiu ? `: ${p.motiu}` : "."} L&apos;agenda no ha canviat.</p>;
-  if (p.estat === "inviable") return <p className="text-sm text-tinta-2">No es pot validar perquè cap alternativa té agenda vàlida.</p>;
+  if (p.estat === "inviable") return <p className="text-sm text-tinta-2">No es pot validar: cap alternativa té agenda vàlida.</p>;
   return (
     <p className="text-sm text-tinta-2">
-      Estat: {ESTAT_PROPOSTA[p.estat].text}. <Codi>{p.id}</Codi>
+      {ESTAT_PROPOSTA[p.estat].text}. <Codi>{p.id}</Codi>
     </p>
   );
 }

@@ -26,8 +26,8 @@ export default function PaginaProtocol() {
       />
 
       <Panell titol="Calendari de visites respecte a D0">
-        <div className="px-5 pb-5 pt-8">
-          <div className="relative h-24">
+        <div className="overflow-x-auto px-5 pb-5 pt-8">
+          <div className="relative h-24 min-w-[40rem]">
             <span className="absolute inset-x-0 top-8 h-[2px] bg-ruta-mig" />
             <span className="absolute -top-6 -translate-x-1/2 rounded-full bg-ruta px-2 py-0.5 text-xs font-semibold text-white" style={{ left: x(0) }}>
               D0

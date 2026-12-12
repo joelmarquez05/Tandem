@@ -231,7 +231,7 @@ export function Calaix({ obert, tancar, titol, children, amplada = "max-w-xl" }:
 /* --- Pestanyes simples ------------------------------------------------------------------- */
 export function Pestanyes<T extends string>({ opcions, valor, canviar, etiqueta }: { opcions: { id: T; text: string; compte?: number }[]; valor: T; canviar: (v: T) => void; etiqueta: string }) {
   return (
-    <div role="tablist" aria-label={etiqueta} className="flex gap-1 border-b border-linia">
+    <div role="tablist" aria-label={etiqueta} className="flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-linia)] [scrollbar-width:none]">
       {opcions.map((o) => (
         <button
           key={o.id}
@@ -239,7 +239,7 @@ export function Pestanyes<T extends string>({ opcions, valor, canviar, etiqueta 
           aria-selected={valor === o.id}
           onClick={() => canviar(o.id)}
           className={cx(
-            "-mb-px border-b-2 px-3 py-2 text-sm font-semibold transition-colors",
+            "shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-semibold transition-colors",
             valor === o.id ? "border-ruta text-ruta" : "border-transparent text-tinta-2 hover:text-tinta",
           )}
         >

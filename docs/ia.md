@@ -32,5 +32,6 @@ El text ha d’estar en català i no ha d’inventar dades que no siguin a `valo
 
 - **Explicar les propostes de planificació.** Cada alternativa de `/api/propostes/{id}` ja inclou les mètriques, els canvis i les causes d’inviabilitat amb el codi de regla. Es pot redactar un resum en llenguatge planer per a coordinació a partir d’aquestes dades.
 - **Missatges per al participant.** Es pot reformular un canvi de cita en un llenguatge entenedor per al portal.
+- **Assistent del participant.** `backend/ai/participant.py` respon dubtes logístics amb només la informació de la persona que ha entrat. No dona consells mèdics i deriva els dubtes de salut a l'equip. Es pot ampliar amb noves eines al mateix registre, sempre limitades a dades pròpies.
 
 En tots els casos la clau `OPENAI_API_KEY` es llegeix al servidor i no s’envia mai al navegador.

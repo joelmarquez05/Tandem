@@ -65,18 +65,16 @@ async def select_study(request: Request, call_next):
     if key not in STUDIES:
         return JSONResponse({"detail": "Estudi desconegut."}, 404)
     if role == "participant" and not path.startswith("/api/auth/"):
-        allowed = path.startswith("/api/portal/") or path == "/api/notificacions" or (
+        allowed = path.startswith("/api/portal/") or path in ("/api/notificacions", "/api/ai/info") or (
             request.method == "POST"
             and (
-                path == "/api/sollicituds"
+                path in ("/api/sollicituds", "/api/ai/chat")
                 or (path.startswith("/api/cites/") and path.endswith("/confirmar"))
                 or (path.startswith("/api/notificacions/") and path.endswith("/llegida"))
             )
         )
         if not allowed:
             return JSONResponse({"detail": "Aquest rol només té accés al portal."}, 403)
-    if path.startswith("/api/ai/") and role != "coordinacio":
-        return JSONResponse({"detail": "Accés restringit a coordinació."}, 403)
     if (path.startswith("/api/ai/") or path.endswith("/esborrany")) and (
         (
             request.headers.get("origin")
@@ -100,10 +98,29 @@ async def select_study(request: Request, call_next):
 
 @app.get("/api/cataleg")
 def catalog():
-    return [
-        {"id": s["id"], "nom": s["nom"], "origen": s["origen"]}
-        for s in STUDIES.values()
-    ]
+    """Assaigs disponibles, amb el resum que mostra la pantalla per triar-ne un."""
+    from api.routes import get_state
+    from services.state import load_world
+
+    out = []
+    for s in STUDIES.values():
+        token = ACTIVE_STUDY.set(s["id"])
+        try:
+            st = get_state()
+            ids = sorted(load_world().participants)
+        finally:
+            ACTIVE_STUDY.reset(token)
+        c = st["comptes"]
+        out.append({
+            "id": s["id"],
+            "nom": s["nom"],
+            "origen": s["origen"],
+            "to": s.get("to"),
+            "versio": st["protocol"]["versio"],
+            "participants": ids,
+            "pendents": c["decisions_pendents"],
+        })
+    return out
 
 
 app.add_middleware(

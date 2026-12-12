@@ -1,0 +1,482 @@
+/* Pantalles de participants: galeria de targetes amb foto i fitxa individual. */
+
+/* --- Galeria ------------------------------------------------------------------------- */
+.galeria {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr));
+  gap: 14px;
+}
+
+.targeta {
+  position: relative;
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 15px;
+  background: var(--color-superficie);
+  box-shadow: 0 1px 0 #07071a0d;
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease;
+}
+.targeta:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 16px 36px #2323451f;
+}
+.targeta:focus-visible {
+  border-radius: 15px;
+  outline-offset: 3px;
+}
+
+.fotoMarc {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+}
+
+/* La foto (o l'espai reservat) omple el marc que la conté */
+.fotoOmple {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+.fotoOmple svg {
+  width: 62%;
+  height: 62%;
+  transition: transform 0.45s ease;
+}
+.targeta:hover .fotoOmple svg,
+.targeta:hover img.fotoOmple {
+  transform: scale(1.05);
+}
+img.fotoOmple {
+  transition: transform 0.45s ease;
+}
+
+.avis {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 8px;
+  border-radius: 999px;
+  background: #fffefaeb;
+  color: var(--color-pendent);
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 2px 10px #07071a14;
+}
+.avis::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.avisGreu {
+  color: var(--color-conflicte);
+}
+
+/* Full de calendari amb el dia de la propera cita */
+.full {
+  display: grid;
+  flex: none;
+  place-items: center;
+  align-content: center;
+  width: 3.25rem;
+  height: 3.5rem;
+  border-radius: 11px;
+  background: var(--color-ruta-clar);
+  color: var(--color-ruta);
+  line-height: 1;
+}
+.full small {
+  font-size: 11px;
+  font-weight: 700;
+}
+.full strong {
+  margin-top: 3px;
+  font-size: 1.6rem;
+  font-weight: 500;
+  letter-spacing: -0.06em;
+  color: var(--color-tinta);
+}
+.fullAvis {
+  background: var(--color-pendent-clar);
+  color: var(--color-pendent);
+}
+.fullNeutre {
+  background: var(--color-paper-2);
+  color: var(--color-tinta-3);
+}
+
+/* Barra de visites: un tram per visita, del color del seu estat */
+.trams {
+  display: flex;
+  gap: 3px;
+  height: 6px;
+}
+.trams span {
+  flex: 1;
+  border-radius: 3px;
+  background: var(--color-paper-2);
+}
+.trams [data-estat="completada"] {
+  background: var(--color-valid);
+}
+.trams [data-estat="en_curs"] {
+  background: var(--color-ruta);
+}
+.trams [data-estat="programada"] {
+  background: var(--color-ruta-mig);
+}
+.trams [data-estat="proposada"],
+.trams [data-estat="parcialment_programada"] {
+  background: #f0c27f;
+}
+.trams [data-actual] {
+  background: var(--color-ruta);
+  transform: scaleY(1.6);
+}
+
+@media (max-width: 640px) {
+  .galeria {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .targeta {
+    display: grid;
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+  }
+  .fotoMarc {
+    aspect-ratio: auto;
+    min-height: 100%;
+  }
+  .avis {
+    top: 8px;
+    left: 8px;
+    right: auto;
+    padding: 3px 8px 3px 6px;
+    font-size: 11px;
+  }
+}
+
+/* --- Fitxa: capçalera ------------------------------------------------------------------ */
+.heroi {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  gap: 32px;
+  padding: 24px;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--color-superficie);
+}
+.ones {
+  position: absolute;
+  inset: auto -2% -34% 46%;
+  height: 78%;
+  width: 56%;
+  color: var(--color-ruta);
+  z-index: -1;
+  pointer-events: none;
+}
+.heroiFoto {
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 22px;
+}
+.heroiFoto .fotoOmple svg {
+  width: 68%;
+  height: 68%;
+}
+.codi {
+  font-size: clamp(2.6rem, 4.4vw, 3.6rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.055em;
+}
+.fets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px 28px;
+  margin-top: 26px;
+}
+.fets > div {
+  min-width: 0;
+  padding-left: 14px;
+  border-left: 2px solid var(--color-linia);
+}
+.fets dt {
+  font-size: 13px;
+  color: var(--color-tinta-2);
+}
+.fets dd:first-of-type {
+  margin-top: 4px;
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+}
+.fets dd + dd {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--color-tinta-2);
+}
+.fets [data-to="pendent"] {
+  border-left-color: var(--color-pendent);
+}
+.fets [data-to="pendent"] dd:first-of-type {
+  color: var(--color-pendent);
+}
+.fets [data-to="valid"] {
+  border-left-color: var(--color-valid);
+}
+.fets [data-to="ruta"] {
+  border-left-color: var(--color-ruta);
+}
+
+@media (max-width: 1100px) {
+  .fets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 720px) {
+  .heroi {
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    gap: 16px;
+    padding: 16px;
+  }
+  .heroiFoto {
+    border-radius: 16px;
+  }
+  .heroiCos {
+    display: contents;
+  }
+  .heroiCap {
+    align-self: center;
+  }
+  .fets {
+    grid-column: 1 / -1;
+    margin-top: 4px;
+    gap: 16px;
+  }
+  .ones {
+    display: none;
+  }
+}
+
+/* --- Fitxa: recorregut per estacions --------------------------------------------------- */
+.ruta {
+  position: relative;
+  min-width: 40rem;
+  padding-top: 26px;
+}
+.estacions {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+}
+.via {
+  position: absolute;
+  top: calc(26px + 21px);
+  left: calc(100% / var(--n) / 2);
+  right: calc(100% / var(--n) / 2);
+  height: 4px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(90deg, var(--color-linia-forta) 0 8px, transparent 8px 13px);
+}
+.viaFeta {
+  height: 100%;
+  border-radius: 2px;
+  background: var(--color-ruta);
+}
+.avui {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-conflicte);
+  pointer-events: none;
+}
+.avui::after {
+  content: "";
+  width: 2px;
+  height: 30px;
+  margin-top: 2px;
+  border-radius: 1px;
+  background: var(--color-conflicte);
+}
+
+.estacio {
+  position: relative;
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px 4px;
+  border-radius: 12px;
+  text-align: center;
+}
+.estacio:hover .bola {
+  transform: scale(1.08);
+}
+.estacio[aria-pressed="true"] .nomEstacio {
+  color: var(--color-ruta);
+}
+.bola {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  border: 2.5px solid var(--color-ruta);
+  background: var(--color-superficie);
+  color: var(--color-ruta);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  transition: transform 0.2s ease;
+}
+.bola[data-estat="completada"] {
+  border-color: var(--color-valid);
+  background: var(--color-valid);
+  color: white;
+}
+.bola[data-estat="en_curs"] {
+  background: var(--color-ruta);
+  color: white;
+}
+.bola[data-estat="proposada"],
+.bola[data-estat="parcialment_programada"] {
+  border-color: var(--color-pendent);
+  color: var(--color-pendent);
+}
+.bola[data-estat="pendent"] {
+  border-style: dashed;
+  border-color: var(--color-linia-forta);
+  background: var(--color-paper-2);
+  color: var(--color-tinta-3);
+}
+.bola[data-actual] {
+  box-shadow: 0 0 0 5px var(--color-ruta-clar);
+}
+.nomEstacio {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+.dataEstacio {
+  font-size: 12.5px;
+  color: var(--color-tinta-2);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 720px) {
+  .ruta {
+    min-width: 46rem;
+  }
+}
+
+/* Bola petita per a la llista de visites i per a la llegenda */
+.bolaPetita {
+  width: 38px;
+  height: 38px;
+  margin: 0;
+  font-size: 12px;
+}
+.bolaLlegenda {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  border-width: 2px;
+}
+
+/* --- Fitxa: disponibilitat ------------------------------------------------------------- */
+.setmana {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  align-items: center;
+  row-gap: 10px;
+  column-gap: 14px;
+}
+.pista {
+  position: relative;
+  height: 26px;
+  border-radius: 8px;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(var(--hora) - 1px), var(--color-linia) calc(var(--hora) - 1px) var(--hora)), var(--color-paper-2);
+}
+.franja {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: linear-gradient(125deg, #4fb5c3, #66d7bf);
+  color: var(--color-tinta);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.escala {
+  position: relative;
+  height: 16px;
+  font-size: 11.5px;
+  color: var(--color-tinta-3);
+  font-variant-numeric: tabular-nums;
+}
+.escala span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+/* --- Fitxa: historial ------------------------------------------------------------------ */
+.cronologia {
+  position: relative;
+}
+.cronologia::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 15px;
+  width: 2px;
+  background: var(--color-linia);
+}
+.fita {
+  position: relative;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 14px;
+}
+.fitaIcona {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--color-superficie);
+  border: 2px solid var(--color-linia);
+  color: var(--color-tinta-2);
+}
+.fitaIcona[data-tipus="sollicitud"] {
+  border-color: var(--color-lila);
+  color: #8a3e8c;
+}
+.fitaIcona[data-tipus="disponibilitat"] {
+  border-color: var(--color-turquesa);
+  color: #18786f;
+}

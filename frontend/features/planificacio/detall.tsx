@@ -77,45 +77,38 @@ export function Canvis({ alt, noms }: { alt: Alternativa; noms: NomsActivitat })
               Fitxa del participant
             </Link>
           </summary>
-          <table className="w-full text-sm">
-            <thead className="sr-only">
-              <tr>
-                <th>Canvi</th>
-                <th>Activitat</th>
-                <th>Abans</th>
-                <th>Passa a</th>
-              </tr>
-            </thead>
-            <tbody>
-              {llista.map((c) => {
-                const t = TIPUS_CANVI[c.tipus];
-                return (
-                  <tr key={`${c.visit_id}:${c.activity_id}`} className="border-t border-linia/70 align-top">
-                    <td className="w-28 px-5 py-2">
-                      <Estat to={t.to}>{t.text}</Estat>
-                    </td>
-                    <td className="py-2 pr-4">
-                      <span className="font-semibold">{noms[c.activity_id] ?? c.activity_id}</span>
-                      <span className="block text-xs text-tinta-3">
-                        Visita {c.visit_id}
-                        {c.estat_previ === "confirmada" && c.tipus !== "mantinguda" && ", cita confirmada"}
-                      </span>
-                    </td>
-                    <td className="py-2 pr-4">
-                      <span className="block text-xs text-tinta-3">Abans</span>
-                      <span className={cx(c.tipus === "moguda" || c.tipus === "cancel·lada" ? "text-tinta-3 line-through decoration-tinta-3/50" : undefined)}>
-                        <Moment x={c.abans} />
-                      </span>
-                    </td>
-                    <td className="py-2 pr-5">
-                      <span className="block text-xs text-tinta-3">Passa a</span>
-                      <Moment x={c.despres} />
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <ul className="text-sm">
+            {llista.map((c) => {
+              const t = TIPUS_CANVI[c.tipus];
+              return (
+                <li
+                  key={`${c.visit_id}:${c.activity_id}`}
+                  className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-linia/70 px-5 py-2.5 sm:grid-cols-[7rem_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)]"
+                >
+                  <span className="col-span-2 sm:col-span-1">
+                    <Estat to={t.to}>{t.text}</Estat>
+                  </span>
+                  <span className="col-span-2 sm:col-span-1">
+                    <span className="font-semibold">{noms[c.activity_id] ?? c.activity_id}</span>
+                    <span className="block text-xs text-tinta-3">
+                      Visita {c.visit_id}
+                      {c.estat_previ === "confirmada" && c.tipus !== "mantinguda" && ", cita confirmada"}
+                    </span>
+                  </span>
+                  <span>
+                    <span className="block text-xs text-tinta-3">Abans</span>
+                    <span className={cx(c.tipus === "moguda" || c.tipus === "cancel·lada" ? "text-tinta-3 line-through decoration-tinta-3/50" : undefined)}>
+                      <Moment x={c.abans} />
+                    </span>
+                  </span>
+                  <span>
+                    <span className="block text-xs text-tinta-3">Passa a</span>
+                    <Moment x={c.despres} />
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
         </details>
       ))}
     </div>

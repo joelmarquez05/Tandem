@@ -72,6 +72,8 @@ export function esborrarSessio(motiu: MotiuSortida) {
   if (!window.localStorage.getItem(KEY)) return;
   window.localStorage.removeItem(KEY);
   window.sessionStorage.setItem(MOTIU, motiu);
+  // Qui tanca la sessió torna a triar l'assaig en entrar; si caduca, es manté on era.
+  if (motiu === "tancada") window.sessionStorage.removeItem("tandem.estudi");
   avisar();
 }
 

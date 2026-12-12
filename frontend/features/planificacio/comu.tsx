@@ -1,32 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { Codi, Estat } from "@/components/ui";
-import { ESTAT_PROPOSTA } from "@/lib/etiquetes";
-import { dataHora } from "@/lib/format";
-import type { Causa, EstatProposta, Proposta } from "@/types/api";
-
-/** Llista compacta de propostes, reutilitzable a planificació i incidències. */
-export function LlistaPropostes({ propostes }: { propostes: Proposta[] }) {
-  return (
-    <ul className="divide-y divide-linia">
-      {propostes.map((p) => {
-        const e = ESTAT_PROPOSTA[p.estat as EstatProposta] ?? { text: p.estat, to: "neutre" as const };
-        return (
-          <li key={p.id}>
-            <Link href={`/propostes/${p.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 hover:bg-paper">
-              <Codi>{p.id}</Codi>
-              <span className="min-w-0 flex-1 font-semibold">{p.titol}</span>
-              <span className="text-sm text-tinta-2">{p.tipus === "planificacio" ? "Planificació" : "Reprogramació"}</span>
-              <span className="tabular text-sm text-tinta-3">{dataHora(p.creat_at)}</span>
-              <Estat to={e.to}>{e.text}</Estat>
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
+import { Codi } from "@/components/ui";
+import type { Causa } from "@/types/api";
 
 export function LlistaCauses({ causes }: { causes: Causa[] }) {
   return (

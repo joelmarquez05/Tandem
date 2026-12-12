@@ -6,14 +6,18 @@ Totes les dades són sintètiques. El prototip no és apte per a decisions clín
 
 ## Què fa
 
+- **Diversos assaigs.** En entrar, el personal tria l’assaig que vol veure. El color i la imatge de l’assaig actiu acompanyen tota la interfície, i es pot canviar en qualsevol moment.
 - **Tauler de coordinació.** Mostra el recorregut de cada participant sobre el calendari de l’estudi, les alertes prioritzades, les properes jornades i l’ocupació dels recursos.
-- **Planificació.** Genera agendes completes que compleixen les regles R01–R12 del protocol amb un model de restriccions (OR-Tools CP-SAT). Compara diverses estratègies (equilibrada, menys dies presencials, primera data i mínims canvis) i deixa validar o rebutjar cada proposta.
-- **Incidències.** Registra absències de recursos, cancel·lacions, endarreriments d’informes i canvis de disponibilitat (escenaris E01–E06 i incidències noves). En mesura l’impacte i calcula alternatives que es poden aprovar, escalar o descartar. Quan no hi ha solució, explica per què.
-- **Capacitat i recursos.** Compara la demanda amb l’oferta de cada grup de recursos i avisa del risc de saturació. Cada secció confirma la disponibilitat dels seus recursos (E08).
+- **Participants.** Com que cada assaig en té pocs, es mostren com a fitxes amb foto. La fitxa de cada persona separa en pestanyes les visites, la disponibilitat, la informació clínica i l’historial.
+- **Planificació.** Aplega en una sola pantalla el que espera una decisió (propostes, incidències i sol·licituds), la planificació d’agendes i el registre d’imprevistos. Genera agendes que compleixen les regles R01–R12 del protocol amb un model de restriccions (OR-Tools CP-SAT), compara estratègies i deixa validar o rebutjar cada proposta. Quan no hi ha solució, explica per què.
+- **Recursos i capacitat.** Compara la demanda amb l’oferta de cada grup de recursos i avisa del risc de saturació. Cada secció confirma la disponibilitat dels seus recursos (E08).
 - **Portal del participant.** Mostra la propera visita en un llenguatge planer i permet confirmar l’assistència i demanar un canvi (E10).
 - **Registre de visita.** Ofereix plantilles per professional, la revisió dels efectes adversos actius, la medicació i les puntuacions prèvies, i un esborrany del curs clínic per revisar i validar.
+- **Flow AI.** Tots els perfils poden fer-hi consultes. Coordinació hi té totes les eines; els participants, un assistent que només veu la seva agenda i deriva els dubtes de salut a l’equip.
 
 Cada persona entra amb el seu compte i veu el que li toca: coordinació, responsable de secció, professional o participant. La pantalla d’accés mostra els comptes de demostració; tots fan servir la contrasenya `tandem2027`. Vegeu `docs/api.md` per a la gestió dels comptes.
+
+Les imatges dels assaigs i les fotos dels participants es configuren a `frontend/lib/imatges.ts`. Mentre no n’hi ha, es mostra un espai reservat.
 
 ## Posada en marxa
 
@@ -39,9 +43,9 @@ cd backend && uv run python ../scripts/import_data.py
 
 ### Recorregut de demostració
 
-1. Entra com a «Coordinació d’assaigs». Al tauler, prem **Planificar** i calcula les alternatives per als 10 participants. Revisa-les i valida la que prefereixis.
-2. A **Incidències**, registra un escenari (per exemple, E01: RM no disponible) i calcula alternatives. Compara-les i aprova’n una.
-3. Abans de provar un altre escenari, torna al pla validat amb **Simulació** al peu del tauler.
+1. Entra com a «Coordinació d’assaigs» i tria NEURO-RUTA 02. A **Planificació**, calcula les alternatives per als participants sense agenda. Revisa-les i valida la que prefereixis.
+2. A la mateixa pantalla, registra un imprevist (per exemple, E01: RM no disponible) i calcula alternatives. Compara-les i aprova’n una.
+3. Abans de provar un altre escenari, torna al pla validat des de la data de **Simulació**, a la franja de l’assaig.
 4. Tanca la sessió i entra com a «Participant P001» per veure el portal i demanar un canvi de cita. Després torna a entrar com a coordinació i gestiona la sol·licitud.
 
 ## Proves

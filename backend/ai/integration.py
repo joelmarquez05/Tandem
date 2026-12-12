@@ -342,8 +342,26 @@ class LiveToolkit(Toolkit):
         }
 
 
+def _participant():
+    from services.auth import CURRENT_USER
+
+    user = CURRENT_USER.get()
+    return bool(user and user.get("rol") == "participant")
+
+
 @router.get("/info")
 def info():
+    if _participant():
+        from .participant import ParticipantToolkit
+
+        kit = ParticipantToolkit()
+        return {
+            "model": agent.MODEL,
+            "reasoning": agent.EFFORT,
+            "configured": bool(agent.KEY),
+            "tools": catalog(kit.registry),
+            "estudi": ACTIVE_STUDY.get(),
+        }
     kit = LiveToolkit([])
     return {
         "model": agent.MODEL,
@@ -372,6 +390,11 @@ def chat(req: LiveChat, request: Request):
         raise HTTPException(413, "La petició supera els 100 kB.")
     if not req.message.strip():
         raise HTTPException(422, "Escriu una consulta.")
+    if _participant():
+        # Els participants tenen un assistent propi que només veu la seva informació
+        from .participant import ParticipantToolkit
+
+        return response(req.model_copy(update={"plans": []}), ParticipantToolkit())
     kit = LiveToolkit(req.plans)
     for route, pattern, collection, tool_name in (
         ("propostes", "PR[0-9]+", "proposals", "proposta_motor"),

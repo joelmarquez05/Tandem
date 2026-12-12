@@ -23,6 +23,13 @@ El servidor treu el rol, el nom, la secció i el participant de la sessió. No t
 
 `X-Estudi` indica en quin estudi treballa el personal. Per als participants, el servidor fa servir sempre l'estudi del seu compte.
 
+### Flow AI
+
+Tots els perfils poden fer servir Flow AI (`/api/ai/chat` i `/api/ai/info`).
+
+- **Personal:** té les eines de consulta de l'estudi actiu. Coordinació també hi té el mode d'eines locals i pot adjuntar plans. Cap eina canvia l'agenda; les incidències que proposa s'han de registrar i validar.
+- **Participant:** fa servir un assistent a part (`backend/ai/participant.py`) que només llegeix la seva agenda, les seves sol·licituds i el contacte de l'equip. No pot cridar `/api/ai/tools/*`.
+
 ### Comptes
 
 Els comptes són a `backend/usuaris.json`, amb la contrasenya resumida amb scrypt. Les sessions es desen a `backend/data/` i només se'n guarda el resum SHA-256. Per regenerar els comptes de demostració o canviar-ne la contrasenya:
@@ -47,6 +54,7 @@ cd backend && uv run python ../scripts/usuaris.py --contrasenya <nova>
 | POST | `/simulacio/rellotge` | `{at}`: canvia la data de simulació |
 | POST | `/simulacio/restablir` | `{instantania: "inicial" \| "pla_validat"}` |
 | GET | `/estudis`, `/protocols/{id}` | Estudis carregats i protocol amb visites, activitats, SoA, regles i plantilles |
+| GET | `/cataleg` | Assaigs disponibles per triar-ne un: nom, origen, to de color, versió del protocol, codis dels participants i decisions pendents. Només per al personal |
 
 ### Participants, recursos i agenda
 | Mètode | Ruta | Descripció |

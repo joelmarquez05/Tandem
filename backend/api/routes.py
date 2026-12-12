@@ -106,6 +106,15 @@ def _enrich(bookings: list[dict[str, Any]], world=None) -> list[dict[str, Any]]:
     return out
 
 
+def pending_decisions() -> int:
+    """El que espera una decisió humana, comptat com a la pantalla de planificació:
+    cada incidència oberta (amb la seva proposta), les propostes soltes i les sol·licituds."""
+    incidents = sum(1 for i in db.all("incidents") if i["estat"] in ("oberta", "pendent_validacio", "escalada"))
+    proposals = sum(1 for p in db.all("proposals") if not p.get("incident_id") and p["estat"] in ("pendent_validacio", "calculant"))
+    requests = sum(1 for r in db.all("requests") if r["estat"] == "pendent")
+    return incidents + proposals + requests
+
+
 # --- Estat general i simulació -----------------------------------------------------------
 @router.get("/estat")
 def get_state():
@@ -124,6 +133,7 @@ def get_state():
             "incidencies_obertes": sum(1 for i in db.all("incidents") if i["estat"] in ("oberta", "pendent_validacio", "escalada")),
             "propostes_pendents": sum(1 for p in db.all("proposals") if p["estat"] == "pendent_validacio"),
             "sollicituds_pendents": sum(1 for r in db.all("requests") if r["estat"] == "pendent"),
+            "decisions_pendents": pending_decisions(),
         },
         "instantanies": {"inicial": db.kv_get("snapshot:inicial") is not None, "pla_validat": db.kv_get("snapshot:pla_validat") is not None},
         "estrategies": [{"id": k, "nom": v["nom"], "descripcio": v["descripcio"]} for k, v in STRATEGIES.items()],

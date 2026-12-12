@@ -1,16 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { apiSend, refrescarTot, useApi } from "@/lib/api";
+import { useApi } from "@/lib/api";
 import { capitalitza, dataAmbDia, percentatge, plural, sumaDies } from "@/lib/format";
 import { SERVEI_COLOR } from "@/lib/etiquetes";
 import { useIdentitat } from "@/lib/rol";
 import type { Agenda, Alerta, CapacitatGrup, EstatGeneral, ParticipantResum } from "@/types/api";
-import { avisar, Boto, BotoEnllac, Buit, Carregant, ErrorCaixa, Panell } from "@/components/ui";
+import { BotoEnllac, Buit, Carregant, ErrorCaixa, Panell } from "@/components/ui";
 import { LlistaAlertes } from "@/features/tauler/alertes";
 import { ResumVisual } from "@/features/tauler/resum";
-import { FranjaFases, MapaRutes } from "@/features/tauler/mapa-rutes";
+import { MapaRutes } from "@/features/tauler/mapa-rutes";
 
 export default function Tauler() {
   const { identitat } = useIdentitat();
@@ -28,10 +27,9 @@ export default function Tauler() {
 
   return (
     <>
-      <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-bold tracking-tight">Tauler de coordinació</h1>
-        <span className="text-sm text-tinta-2">{estat.protocol.nom} · Dades sintètiques · Protocol v{estat.protocol.versio}</span>
-      </header>
+      <h1 className="mb-4 text-3xl font-bold tracking-tight">
+        {identitat.rol === "seccio" && identitat.seccio ? `Tauler de ${identitat.seccio}` : "Tauler de coordinació"}
+      </h1>
       <ResumVisual key={avui} avui={avui!} estat={estat} pendents={pendents} critiques={critiques} sensePla={sensePla}/>
       <div className="dashboard-body">
         <PropersDies avui={avui!} />
@@ -40,12 +38,8 @@ export default function Tauler() {
         </Panell>
         <Ocupacio/>
       </div>
-      <div className="mb-4 mt-6 grid items-center gap-4 lg:grid-cols-[1fr_21rem]">
-        <p className="text-tinta-2">{frase(participants,sensePla,pendents,critiques)}</p>
-        <FranjaFases participants={participants}/>
-      </div>
-
       <Panell
+        className="mt-3"
         id="rutes"
         titol="Recorregut de cada participant"
         accio={
@@ -60,21 +54,8 @@ export default function Tauler() {
       >
         <MapaRutes participants={participants} avui={avui!} />
       </Panell>
-
-      <Simulacio estat={estat} />
     </>
   );
-}
-
-function frase(ps: ParticipantResum[], sensePla: number, pendents: number, critiques: number): string {
-  const actius = ps.filter((p) => p.fase === "actiu").length;
-  const seleccio = ps.filter((p) => p.fase === "seleccio" || p.fase === "pendent_elegibilitat").length;
-  const parts = [`${plural(ps.length, "participant", "participants")}: ${seleccio} en selecció i ${actius} en tractament.`];
-  if (sensePla) parts.push(`${plural(sensePla, "participant encara no té", "participants encara no tenen")} l'agenda completa.`);
-  if (critiques) parts.push(`${plural(critiques, "problema necessita", "problemes necessiten")} una decisió.`);
-  else if (pendents) parts.push(`${plural(pendents, "tasca pendent", "tasques pendents")}, cap de crítica.`);
-  else parts.push("No hi ha res pendent.");
-  return parts.join(" ");
 }
 
 function PropersDies({ avui }: { avui: string }) {
@@ -137,7 +118,7 @@ function Ocupacio() {
   const files = (data?.ocupacio ?? []).filter((o) => o.disponible_min > 0).sort((a, b) => (b.ocupacio ?? 0) - (a.ocupacio ?? 0)).slice(0, 6);
   const saturats = (data?.grups ?? []).filter((g) => g.nivell !== "ok");
   return (
-    <Panell titol="Ocupació dels recursos" accio={<Link href="/capacitat" className="text-sm font-semibold text-ruta hover:underline">Veure la capacitat</Link>}>
+    <Panell titol="Ocupació dels recursos" accio={<Link href="/recursos" className="text-sm font-semibold text-ruta hover:underline">Veure els recursos</Link>}>
       {!data ? (
         <Carregant />
       ) : (
@@ -162,39 +143,5 @@ function Ocupacio() {
         </div>
       )}
     </Panell>
-  );
-}
-
-function Simulacio({ estat }: { estat: EstatGeneral }) {
-  const { identitat } = useIdentitat();
-  const [fent, setFent] = useState<string | null>(null);
-  if (identitat.rol !== "coordinacio") return null;
-  async function restablir(inst: "inicial" | "pla_validat") {
-    setFent(inst);
-    try {
-      await apiSend("POST", "/api/simulacio/restablir", { instantania: inst });
-      await refrescarTot();
-      avisar(inst === "inicial" ? "Estat restablert a les dades inicials" : "Estat restablert al pla validat");
-    } catch (e) {
-      avisar(e instanceof Error ? e.message : "No s'ha pogut restablir", "conflicte");
-    } finally {
-      setFent(null);
-    }
-  }
-  return (
-    <section className="mt-10 border-t border-linia pt-6">
-      <h2 className="text-base font-semibold">Simulació</h2>
-      <p className="mt-1 max-w-prose text-sm text-tinta-2">
-        Els escenaris d&apos;incidència del repte són independents. Abans de provar-ne un altre, torna a l&apos;estat del pla validat. Ara hi ha {plural(estat.comptes.cites, "cita vigent", "cites vigents")}.
-      </p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Boto mida="sm" onClick={() => restablir("pla_validat")} disabled={!estat.instantanies.pla_validat} carregant={fent === "pla_validat"}>
-          Tornar al pla validat
-        </Boto>
-        <Boto mida="sm" variant="fantasma" onClick={() => restablir("inicial")} carregant={fent === "inicial"}>
-          Tornar a les dades inicials
-        </Boto>
-      </div>
-    </section>
   );
 }

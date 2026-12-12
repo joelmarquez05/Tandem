@@ -6,7 +6,8 @@ import { useState } from "react";
 import { Boto, Buit, Capcalera, Carregant, Codi, ErrorCaixa, Estat, Panell, controlCls } from "@/components/ui";
 import { useApi } from "@/lib/api";
 import { ESTAT_CITA, FASE } from "@/lib/etiquetes";
-import { dataAmbDia, hora, sumaDies } from "@/lib/format";
+import { capitalitza, dataAmbDia, hora, sumaDies } from "@/lib/format";
+import { FotoParticipant } from "@/components/imatges";
 import { useIdentitat } from "@/lib/rol";
 import type { Agenda, Cita, EstatGeneral, ParticipantResum } from "@/types/api";
 
@@ -20,20 +21,50 @@ export default function VisitaIndexPage() {
 
   const p = participants?.find((x) => x.id === pid);
   const visitaTriada = visita || p?.visita_actual || p?.visites[0]?.visit_id || "";
+  const avui = estat?.sim_now.slice(0, 10) ?? "";
 
   return (
     <>
-      <Capcalera
-        titol="Registre de visita"
-        subtitol="La plantilla es genera a partir del protocol: cada professional veu els camps de les activitats que li toquen en aquella visita."
-      />
+      <Capcalera titol="Registre de visita" subtitol="Tria la persona per obrir la plantilla de la visita que li toca." />
       <ErrorCaixa error={error} className="mb-4" />
 
-      {identitat.rol === "professional" && estat && <AgendaProfessional seccio={identitat.seccio ?? ""} avui={estat.sim_now.slice(0, 10)} />}
+      {identitat.rol === "professional" && estat && <AgendaProfessional seccio={identitat.seccio ?? ""} avui={avui} />}
 
-      <Panell titol="Obrir una visita" className="mb-6">
+      {!participants ? (
+        <Carregant />
+      ) : (
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {participants
+            .filter((x) => x.visita_actual)
+            .map((x) => {
+              const v = x.visites.find((y) => y.visit_id === x.visita_actual)!;
+              const proper = v.dies.find((d) => d >= avui) ?? v.dies.at(-1);
+              return (
+                <li key={x.id}>
+                  <Link
+                    href={`/visita/${x.id}/${v.visit_id}`}
+                    className="group flex h-full items-center gap-4 rounded-[var(--radius-panel)] bg-superficie p-3 pr-4 shadow-[0_0_0_1px_#07071a10] hover:shadow-[0_0_0_2px_var(--color-tinta)]"
+                  >
+                    <FotoParticipant id={x.id} mida="lg" />
+                    <span className="min-w-0">
+                      <span className="tabular block text-xl font-bold tracking-tight">{x.id}</span>
+                      <span className="block font-semibold">{v.nom}</span>
+                      <span className="mt-0.5 block text-sm text-tinta-2">
+                        {proper ? capitalitza(dataAmbDia(proper)) : "Encara sense dia"}
+                      </span>
+                      <span className="mt-2 block text-sm font-semibold text-ruta group-hover:underline">Obre el registre</span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+        </ul>
+      )}
+
+      <details className="mt-6 rounded-[var(--radius-panel)] bg-superficie">
+        <summary className="cursor-pointer px-5 py-4 font-semibold">Obre una altra visita</summary>
         <form
-          className="grid gap-4 px-5 py-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+          className="grid gap-4 border-t border-linia px-5 py-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
           onSubmit={(e) => {
             e.preventDefault();
             if (pid && visitaTriada) router.push(`/visita/${pid}/${visitaTriada}`);
@@ -68,34 +99,10 @@ export default function VisitaIndexPage() {
             </select>
           </label>
           <Boto variant="principal" disabled={!pid}>
-            Obrir la plantilla
+            Obre la plantilla
           </Boto>
         </form>
-      </Panell>
-
-      <Panell titol="Visita actual de cada participant">
-        {!participants ? (
-          <Carregant />
-        ) : (
-          <ul className="divide-y divide-linia">
-            {participants
-              .filter((x) => x.visita_actual)
-              .map((x) => {
-                const v = x.visites.find((y) => y.visit_id === x.visita_actual)!;
-                return (
-                  <li key={x.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-2.5 text-sm">
-                    <span className="w-14 font-bold">{x.id}</span>
-                    <span className="min-w-40">{v.nom}</span>
-                    <span className="text-tinta-2">{v.dies.length ? `${v.dies.length} dies programats` : "Sense dies programats"}</span>
-                    <Link href={`/visita/${x.id}/${v.visit_id}`} className="ml-auto font-semibold text-ruta hover:underline">
-                      Obrir registre
-                    </Link>
-                  </li>
-                );
-              })}
-          </ul>
-        )}
-      </Panell>
+      </details>
     </>
   );
 }

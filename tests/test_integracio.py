@@ -31,16 +31,19 @@ def test_catalogue_and_roles(client):
         client.get("/api/estat", headers={"X-Estudi": "desconegut"}).status_code == 404
     )
     assert client.get("/api/participants/P002", headers=DEMO).status_code == 404
+    assert [len(s["participants"]) for s in catalogue] == [10, 6, 4]
+    assert [s["to"] for s in catalogue] == ["blau", "turquesa", "lila"]
     actor = {**DEMO, **login(client, "p001")}
     assert client.get("/api/portal/P001", headers=actor).status_code == 200
-    for route in ("portal/P003", "ai/info", "participants", "estat"):
+    for route in ("portal/P003", "participants", "estat", "cataleg"):
         assert client.get("/api/" + route, headers=actor).status_code == 403
-    assert (
-        client.get(
-            "/api/ai/info", headers={**DEMO, **login(client, "neurologia")}
-        ).status_code
-        == 403
-    )
+    # Flow AI és per a tothom, però el participant només hi veu la seva informació
+    mine = client.get("/api/ai/info", headers=actor).json()
+    assert [t["name"] for t in mine["tools"]] == ["les_meves_visites", "les_meves_sollicituds", "contacte"]
+    tool = client.post("/api/ai/tools/participants", headers=actor, json={"args": {"participant": "P003"}})
+    assert tool.status_code == 403
+    staff = client.get("/api/ai/info", headers={**DEMO, **login(client, "neurologia")})
+    assert staff.status_code == 200 and len(staff.json()["tools"]) == 24
 
 
 def test_no_side_effects_until_review(client):
