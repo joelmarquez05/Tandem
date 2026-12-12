@@ -12,11 +12,13 @@ from api.auth_routes import router as auth_router
 from api.routes import router
 from config import ACTIVE_STUDY, CORS_ORIGINS, DEFAULT_STUDY, STUDIES
 from database import db
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 from services import auth
+from services.studies import StudyError, create_study, creation_options
 
 
 @asynccontextmanager
@@ -96,31 +98,71 @@ async def select_study(request: Request, call_next):
         ACTIVE_STUDY.reset(token)
 
 
-@app.get("/api/cataleg")
-def catalog():
-    """Assaigs disponibles, amb el resum que mostra la pantalla per triar-ne un."""
+def _catalog_item(s: dict) -> dict:
     from api.routes import get_state
     from services.state import load_world
 
-    out = []
-    for s in STUDIES.values():
-        token = ACTIVE_STUDY.set(s["id"])
-        try:
-            st = get_state()
-            ids = sorted(load_world().participants)
-        finally:
-            ACTIVE_STUDY.reset(token)
-        c = st["comptes"]
-        out.append({
-            "id": s["id"],
-            "nom": s["nom"],
-            "origen": s["origen"],
-            "to": s.get("to"),
-            "versio": st["protocol"]["versio"],
-            "participants": ids,
-            "pendents": c["decisions_pendents"],
-        })
-    return out
+    token = ACTIVE_STUDY.set(s["id"])
+    try:
+        st = get_state()
+        ids = sorted(load_world().participants)
+    finally:
+        ACTIVE_STUDY.reset(token)
+    c = st["comptes"]
+    return {
+        "id": s["id"],
+        "nom": s["nom"],
+        "origen": s["origen"],
+        "to": s.get("to"),
+        "versio": st["protocol"]["versio"],
+        "descripcio": st["protocol"]["descripcio"],
+        "fase": s.get("fase"),
+        "imatge": s.get("imatge"),
+        "participants": ids,
+        "pendents": c["decisions_pendents"],
+    }
+
+
+@app.get("/api/cataleg")
+def catalog():
+    """Assaigs disponibles, amb el resum que mostra la pantalla per triar-ne un."""
+    return [_catalog_item(s) for s in list(STUDIES.values())]
+
+
+@app.get("/api/cataleg/opcions")
+def catalog_options():
+    """Visites, participants i valors per defecte per a l'assistent de creació d'assaigs."""
+    return creation_options()
+
+
+class CreateStudyBody(BaseModel):
+    nom: str
+    id: str | None = None
+    origen: str | None = None
+    versio: str | None = None
+    fase: str | None = None
+    descripcio: str | None = None
+    to: str | None = "blau"
+    cohort: list[str]
+    visites: list[str] | None = None
+    marge_recurs_min: int = 10
+    trasllat_diferent_edifici_min: int = 15
+    inici_simulacio: str | None = None
+    cites_inicials: bool = False
+    imatge: str | None = None
+
+
+@app.post("/api/cataleg", status_code=201)
+def create_catalog_study(body: CreateStudyBody):
+    """Crea un assaig nou al catàleg i inicialitza la seva agenda independent."""
+    user = auth.CURRENT_USER.get()
+    if not user or user.get("rol") != "coordinacio":
+        raise HTTPException(403, "Només coordinació pot crear assaigs nous.")
+    try:
+        entry = create_study(body.model_dump())
+    except StudyError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
+    return _catalog_item(entry)
 
 
 app.add_middleware(

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, time, timedelta
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -11,8 +11,8 @@ from pydantic import BaseModel, Field
 from database import db
 from planner import timeutil as tu
 from planner.engine import STRATEGIES
-from services import alerts, auth, incidents, planning, state, visits
-from services.capacity import capacity_report, utilization
+from services import alerts, auth, demo, incidents, planning, state, visits
+from services.capacity import capacity_report, monthly_workload, utilization
 from services.importer import DYNAMIC_COLLECTIONS
 from services.status import booking_state, participant_summary
 
@@ -179,6 +179,26 @@ def reset(body: ResetBody, a: Actor = Depends(actor)):
         return {"ok": True}
 
 
+class DemoResetBody(BaseModel):
+    mode: Literal["demo", "inicial"] = "demo"
+    recalcular: bool = False
+
+
+@router.get("/simulacio/demo")
+def get_demo_status(a: Actor = Depends(actor)):
+    require(a, "coordinacio")
+    return demo.demo_status()
+
+
+@router.post("/simulacio/demo")
+def reset_demo_state(body: DemoResetBody, a: Actor = Depends(actor)):
+    require(a, "coordinacio")
+    try:
+        return demo.reset_demo(a.nom, mode=body.mode, recalcular=body.recalcular)
+    except ValueError as exc:
+        raise _err(exc)
+
+
 # --- Protocols ---------------------------------------------------------------------------
 @router.get("/estudis")
 def get_studies():
@@ -342,7 +362,7 @@ def agenda(
 @router.get("/capacitat")
 def capacity():
     world = state.load_world()
-    return {"grups": capacity_report(world), "ocupacio": utilization(world)}
+    return {"grups": capacity_report(world), "ocupacio": utilization(world), "mensual": monthly_workload(world)}
 
 
 # --- Alertes, historial i notificacions ---------------------------------------------------

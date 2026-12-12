@@ -217,7 +217,24 @@ export default function VisitaPage() {
       </div>
 
       {/* Curs clínic */}
-      <Panell titol="Curs clínic" className="mt-5">
+      <Panell
+        titol="Curs clínic"
+        className="mt-5"
+        accio={
+          curs.trim() ? (
+            <Boto
+              mida="sm"
+              variant="fantasma"
+              onClick={async () => {
+                await navigator.clipboard.writeText(curs);
+                avisar("Curs clínic copiat al porta-retalls");
+              }}
+            >
+              Copia per a la història
+            </Boto>
+          ) : null
+        }
+      >
         <div className="space-y-3 px-5 py-4">
           <p className="text-sm text-tinta-2">L&apos;esborrany es genera a partir dels camps i de la informació prèvia. El professional el revisa i l&apos;edita abans de validar-lo.</p>
           {cursMeta && (

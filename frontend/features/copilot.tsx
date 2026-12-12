@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import {
   ArrowUp,
   ArrowUpRight,
+  Copy,
+  FileDown,
   Sparkles,
   Square,
   SlidersHorizontal,
@@ -11,7 +13,7 @@ import {
   RotateCcw,
   Paperclip,
 } from "lucide-react";
-import { Calaix, Boto, controlCls } from "@/components/ui";
+import { Calaix, Boto, avisar, controlCls } from "@/components/ui";
 import { apiSend, API_URL, headers, refrescarTot, useApi } from "@/lib/api";
 
 type Tool = {
@@ -58,6 +60,13 @@ type Line = {
   tokens?: number;
 };
 const stringify = (v: unknown) => JSON.stringify(v, null, 2);
+function downloadText(text: string, filename = "tandem-document.txt") {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
 function download(v: unknown) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(
@@ -277,9 +286,9 @@ function prompts(path: string, perfil: PerfilCopilot) {
     agenda: "Resumeix les properes cites de l’assaig.",
   };
   return [
+    "Redacta un informe breu per al monitor extern amb l’estat de l’assaig, les incidències i les validacions.",
+    "Redacta un full informatiu planer de les properes cites per a P001 i la seva família.",
     contextual[area] || "Quines alertes necessiten atenció avui?",
-    "Simula l’avaria de ressonància E01. Quines cites afectaria?",
-    "P003 només pot venir dimarts i divendres de 08:00 a 12:00. Prepara el canvi.",
   ];
 }
 export function Copilot({
@@ -484,10 +493,33 @@ export function Copilot({
                       .map((s, k) => (k % 2 ? <strong key={k}>{s}</strong> : s))
                   : "Analitzant la consulta…"}
               </p>
-              {l.tokens && (
-                <small className="text-tinta-3">
-                  {l.tokens.toLocaleString("ca-ES")} tokens
-                </small>
+              {l.role === "assistant" && l.content && !l.error && !busy && (
+                <div className="mt-2.5 flex flex-wrap items-center gap-3 text-xs text-tinta-2">
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1 font-semibold text-ruta hover:underline"
+                    onClick={async () => {
+                      await navigator.clipboard.writeText(l.content);
+                      avisar("Document copiat al porta-retalls");
+                    }}
+                  >
+                    <Copy size={13} aria-hidden="true" />
+                    Copia
+                  </button>
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1 font-semibold text-tinta-2 hover:text-tinta hover:underline"
+                    onClick={() => downloadText(l.content, "tandem-esborrany.txt")}
+                  >
+                    <FileDown size={13} aria-hidden="true" />
+                    Descarrega .txt
+                  </button>
+                  {l.tokens && (
+                    <small className="ml-auto text-tinta-3">
+                      {l.tokens.toLocaleString("ca-ES")} tokens
+                    </small>
+                  )}
+                </div>
               )}
             </div>
           ))}

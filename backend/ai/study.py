@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = Path(os.environ.get("TRIALFLOW_DATA_DIR", ROOT / "PROJECT_CONTEXT" / "02_Dades"))
-BASE = "2027-01-31"
+BASE = "2027-02-01"
 MARGIN = 10
 LIMIT = (
     "Comprovació local de franges. Cal validar l'agenda conjunta amb el planificador."

@@ -1,10 +1,14 @@
 "use client";
 
 import Image from "next/image";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Plus } from "lucide-react";
 import { FotoParticipant, ImatgeAssaig } from "@/components/imatges";
+import { onClicLogoOcult } from "@/components/demo-settings";
 import { BotoSortir, desti, inici } from "@/components/shell";
 import { Avis } from "@/components/ui";
+import { NouAssaig } from "@/features/assaigs/NouAssaig";
 import { triarAssaig, useAssaigs, useEstudiTriat } from "@/lib/assaigs";
 import { useIdentitat } from "@/lib/rol";
 
@@ -13,9 +17,11 @@ const CARES = 5;
 
 export default function TriarAssaig() {
   const { identitat } = useIdentitat();
-  const { assaigs, error, isLoading } = useAssaigs();
+  const { assaigs, error, isLoading, mutate } = useAssaigs();
   const actual = useEstudiTriat();
   const router = useRouter();
+  const [creantNou, setCreantNou] = useState(false);
+  const potCrear = identitat.rol === "coordinacio";
 
   function triar(id: string) {
     triarAssaig(id);
@@ -25,7 +31,9 @@ export default function TriarAssaig() {
   return (
     <div className="assaigs">
       <header className="assaigs-top">
-        <Image src="/tandem-logo.png" alt="Tàndem" width={611} height={192} priority unoptimized className="h-[42px] w-auto" />
+        <span onClick={(e) => onClicLogoOcult(e, potCrear)}>
+          <Image src="/tandem-logo.png" alt="Tàndem" width={611} height={192} priority unoptimized className="h-[42px] w-auto" />
+        </span>
         <BotoSortir />
       </header>
 
@@ -47,7 +55,7 @@ export default function TriarAssaig() {
               <li key={a.id}>
                 <button className="assaig-targeta" aria-current={esActual || undefined} onClick={() => triar(a.id)}>
                   <span className="assaig-targeta-imatge">
-                    <ImatgeAssaig id={a.id} nom={a.nom} to={a.tone} rotul />
+                    <ImatgeAssaig id={a.id} nom={a.nom} to={a.tone} imatge={a.imatge} rotul />
                     {esActual && <span className="assaig-actual">Assaig actual</span>}
                   </span>
                   <span className="assaig-targeta-cos">
@@ -80,8 +88,32 @@ export default function TriarAssaig() {
               </li>
             );
           })}
+
+          {!isLoading && potCrear && (
+            <li>
+              <button type="button" className="assaig-targeta assaig-targeta-nou" onClick={() => setCreantNou(true)}>
+                <span className="assaig-nou-icona" aria-hidden="true">
+                  <Plus size={26} strokeWidth={2.2} />
+                </span>
+                <span className="assaig-nou-titol">Afegeix un assaig nou</span>
+                <span className="assaig-nou-text">Defineix el protocol, selecciona els participants i configura l&apos;agenda de visites.</span>
+              </button>
+            </li>
+          )}
         </ul>
       </main>
+
+      {potCrear && (
+        <NouAssaig
+          obert={creantNou}
+          tancar={() => setCreantNou(false)}
+          onCreat={(nou, obrirAra) => {
+            setCreantNou(false);
+            void mutate();
+            if (obrirAra) triar(nou.id);
+          }}
+        />
+      )}
     </div>
   );
 }

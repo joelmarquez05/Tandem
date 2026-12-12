@@ -2,14 +2,16 @@
 
 import Link from "next/link";
 import { useApi } from "@/lib/api";
-import { capitalitza, dataAmbDia, percentatge, plural, sumaDies } from "@/lib/format";
+import { capitalitza, dataAmbDia, hora, percentatge, plural, sumaDies } from "@/lib/format";
 import { SERVEI_COLOR } from "@/lib/etiquetes";
 import { useIdentitat } from "@/lib/rol";
 import type { Agenda, Alerta, CapacitatGrup, EstatGeneral, ParticipantResum } from "@/types/api";
-import { BotoEnllac, Buit, Carregant, ErrorCaixa, Panell } from "@/components/ui";
+import { FotoParticipant } from "@/components/imatges";
+import { Buit, Carregant, ErrorCaixa, Panell } from "@/components/ui";
+import { quan } from "@/features/participants/format";
 import { LlistaAlertes } from "@/features/tauler/alertes";
+import { GraficsTauler } from "@/features/tauler/grafics";
 import { ResumVisual } from "@/features/tauler/resum";
-import { MapaRutes } from "@/features/tauler/mapa-rutes";
 
 export default function Tauler() {
   const { identitat } = useIdentitat();
@@ -34,26 +36,11 @@ export default function Tauler() {
       <div className="dashboard-body">
         <PropersDies avui={avui!} />
         <Panell id="alertes" titol="Prioritats" accio={<span className="tabular text-sm text-tinta-2">{plural(pendents,"pendent","pendents")}</span>}>
-          {alertes ? <LlistaAlertes alertes={alertes} limit={3}/> : <Carregant/>}
+          {alertes ? <LlistaAlertes alertes={alertes} limit={2}/> : <Carregant/>}
         </Panell>
         <Ocupacio/>
       </div>
-      <Panell
-        className="mt-3"
-        id="rutes"
-        titol="Recorregut de cada participant"
-        accio={
-          identitat.rol !== "coordinacio" ? null : sensePla > 0 ? (
-            <BotoEnllac href="/planificacio" variant="principal" mida="sm">
-              Planificar {plural(sensePla, "participant", "participants")}
-            </BotoEnllac>
-          ) : (
-            <span className="text-sm text-tinta-2">Totes les visites tenen cita</span>
-          )
-        }
-      >
-        <MapaRutes participants={participants} avui={avui!} />
-      </Panell>
+      <GraficsTauler participants={participants} />
     </>
   );
 }
@@ -62,52 +49,121 @@ function PropersDies({ avui }: { avui: string }) {
   const fins = sumaDies(avui, 13);
   const { data } = useApi<Agenda>(`/api/agenda?desde=${avui}&fins=${fins}`);
   const dies = (data?.dies ?? [])
-    .map((d) => ({ d, cites: (data?.cites ?? []).filter((c) => c.inici.startsWith(d)) }))
+    .map((d) => ({
+      d,
+      cites: (data?.cites ?? [])
+        .filter((c) => c.inici.startsWith(d))
+        .sort((a, b) => a.inici.localeCompare(b.inici)),
+    }))
     .filter((x) => x.cites.length)
-    .slice(0, 5);
+    .slice(0, 4);
+
   return (
-    <Panell titol="Properes jornades" accio={<Link href="/agenda" className="text-sm font-semibold text-ruta hover:underline">Obrir l&apos;agenda</Link>}>
+    <Panell className="flex flex-col" titol="Properes jornades" accio={<Link href="/agenda" className="text-sm font-semibold text-ruta hover:underline">Obrir l&apos;agenda</Link>}>
       {!data ? (
         <Carregant />
       ) : !dies.length ? (
         <Buit titol="Cap cita en les properes dues setmanes" />
       ) : (
-        <ul>
-          {dies.map(({ d, cites }) => {
-            const participants = new Set(cites.map((c) => c.participant_id));
-            const perServei = Object.entries(
-              cites.reduce<Record<string, number>>((acc, c) => {
-                acc[c.servei ?? "Altres"] = (acc[c.servei ?? "Altres"] ?? 0) + 1;
-                return acc;
-              }, {}),
-            );
-            return (
-              <li key={d} className="border-t border-linia px-5 py-3 first:border-t-0">
-                <Link href={`/agenda?dia=${d}`} className="group block">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="font-semibold group-hover:text-ruta">{capitalitza(dataAmbDia(d))}</span>
-                    <span className="tabular text-sm text-tinta-2">
-                      {plural(cites.length, "activitat", "activitats")}, {plural(participants.size, "participant", "participants")}
-                    </span>
-                  </div>
-                  <div className="mt-2 flex h-1.5 overflow-hidden rounded-full">
-                    {perServei.map(([s, n]) => (
-                      <span key={s} title={`${s}: ${n}`} style={{ width: `${(n / cites.length) * 100}%`, background: SERVEI_COLOR[s] ?? "var(--color-tinta-3)" }} />
-                    ))}
-                  </div>
-                </Link>
-              </li>
-            );
-          })}
-          <li className="flex flex-wrap gap-x-4 gap-y-1 border-t border-linia px-5 py-2.5 text-xs text-tinta-2">
+        <div className="flex flex-1 flex-col justify-between">
+          <ul>
+            {dies.map(({ d, cites }) => {
+              const pids = Array.from(new Set(cites.map((c) => c.participant_id)));
+              const mostrades = cites.slice(0, 2);
+              const restants = cites.length - mostrades.length;
+              const perServei = Object.entries(
+                cites.reduce<Record<string, number>>((acc, c) => {
+                  acc[c.servei ?? "Altres"] = (acc[c.servei ?? "Altres"] ?? 0) + 1;
+                  return acc;
+                }, {}),
+              );
+              const quanText = quan(avui, d);
+
+              return (
+                <li key={d} className="border-t border-linia px-5 py-3.5 first:border-t-0">
+                  <Link href={`/agenda?dia=${d}`} className="group block">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <span className="font-semibold text-tinta group-hover:text-ruta">{capitalitza(dataAmbDia(d))}</span>
+                        <span className="ml-2 inline-block rounded-full bg-paper-2 px-2 py-0.5 text-[11px] font-semibold text-tinta-2">
+                          {quanText}
+                        </span>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className="flex -space-x-1.5" aria-hidden="true">
+                          {pids.slice(0, 3).map((pid) => (
+                            <FotoParticipant key={pid} id={pid} mida="xs" className="ring-2 ring-superficie" />
+                          ))}
+                          {pids.length > 3 && (
+                            <span className="grid h-6 w-6 place-items-center rounded-full bg-paper-2 text-[10px] font-bold text-tinta-2 ring-2 ring-superficie">
+                              +{pids.length - 3}
+                            </span>
+                          )}
+                        </span>
+                        <span className="tabular text-xs font-semibold text-tinta-2">
+                          {pids.length === 1 ? pids[0] : plural(pids.length, "participant", "participants")}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="mt-2.5 space-y-1.5">
+                      {mostrades.map((c) => (
+                        <div key={c.id} className="flex items-center gap-2 rounded-[9px] bg-paper-2/65 px-2.5 py-1.5 text-xs">
+                          <span
+                            aria-hidden="true"
+                            className="h-2 w-2 shrink-0 rounded-full"
+                            style={{ background: SERVEI_COLOR[c.servei ?? ""] ?? "var(--color-tinta-3)" }}
+                          />
+                          <span className="tabular shrink-0 font-semibold text-tinta-2">
+                            {hora(c.inici)}–{hora(c.fi)}
+                          </span>
+                          <span className="min-w-0 flex-1 truncate font-semibold text-tinta">
+                            {c.activitat_nom ?? c.activity_id}
+                          </span>
+                          {pids.length > 1 ? (
+                            <span className="shrink-0 rounded bg-superficie px-1.5 py-0.5 text-[11px] font-bold text-tinta-2">
+                              {c.participant_id}
+                            </span>
+                          ) : (
+                            c.visita_nom && (
+                              <span className="shrink-0 text-[11px] text-tinta-3">{c.visita_nom}</span>
+                            )
+                          )}
+                        </div>
+                      ))}
+                    </div>
+
+                    {restants > 0 && (
+                      <div className="mt-2 flex items-center gap-2.5">
+                        <div className="flex h-1.5 flex-1 overflow-hidden rounded-full bg-paper-2">
+                          {perServei.map(([s, n]) => (
+                            <span
+                              key={s}
+                              title={`${s}: ${n}`}
+                              style={{ width: `${(n / cites.length) * 100}%`, background: SERVEI_COLOR[s] ?? "var(--color-tinta-3)" }}
+                            />
+                          ))}
+                        </div>
+                        <span className="tabular shrink-0 text-[11px] font-semibold text-tinta-2">
+                          +{plural(restants, "activitat", "activitats")}
+                        </span>
+                      </div>
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+
+          <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-linia px-5 py-2.5 text-xs text-tinta-2">
             {Object.entries(SERVEI_COLOR).map(([s, c]) => (
               <span key={s} className="flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full" style={{ background: c }} />
                 {s}
               </span>
             ))}
-          </li>
-        </ul>
+          </div>
+        </div>
       )}
     </Panell>
   );

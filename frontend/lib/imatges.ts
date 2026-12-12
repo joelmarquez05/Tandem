@@ -1,18 +1,23 @@
-/**
- * Imatges de l'aplicació.
- *
- * Mentre no n'hi hagi, cada assaig i cada participant es mostren amb un espai reservat.
- * Per afegir-ne una, desa el fitxer a `frontend/public/` i escriu-ne la ruta aquí:
- *
- *   IMATGES_ASSAIG["NEURO-RUTA-02"] = "/assaigs/neuro-ruta-02.jpg";
- *   FOTOS_PARTICIPANT["P001"] = "/participants/p001.jpg";
- */
+/** Portades il·lustratives dels assaigs de la demo, pel seu identificador. */
+export const IMATGES_ASSAIG: Record<string, string> = {
+  "NEURO-RUTA-02": "/assaigs/neuro-ruta-02.jpg",
+  "MEMORIA-01": "/assaigs/memoria-01.jpg",
+  "HORITZO-03": "/assaigs/horitzo-03.jpg",
+};
 
-/** Imatge de portada de cada assaig, pel seu identificador. */
-export const IMATGES_ASSAIG: Record<string, string> = {};
-
-/** Foto de cada participant, pel seu codi. Han de ser fotos autoritzades o fictícies. */
-export const FOTOS_PARTICIPANT: Record<string, string> = {};
+/** Retrats dels participants de la demo, pel seu codi. */
+export const FOTOS_PARTICIPANT: Record<string, string> = {
+  P001: "/participants/p001.png",
+  P002: "/participants/p002.png",
+  P003: "/participants/p003.png",
+  P004: "/participants/p004.png",
+  P005: "/participants/p005.png",
+  P006: "/participants/p006.png",
+  P007: "/participants/p007.png",
+  P008: "/participants/p008.png",
+  P009: "/participants/p009.png",
+  P010: "/participants/p010.png",
+};
 
 /** Tons de Tàndem. Cada assaig en fa servir un per distingir-se a tota la interfície. */
 export type ToAssaig = "blau" | "turquesa" | "lila";

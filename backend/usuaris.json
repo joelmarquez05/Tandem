@@ -160,6 +160,15 @@
       "demo": false,
       "actiu": true,
       "hash": "scrypt$16384$8$1$ce0805d42d10ed328228bc2e586316c6$fe7d56ba9ba293d24e5deae3ddf373f45e91a7423fb0a37e3fb8bd6bfc58f8f6"
+    },
+    {
+      "usuari": "admin",
+      "nom": "Coordinació d'assaigs",
+      "rol": "coordinacio",
+      "descripcio": "Visió global, planificació i validació de canvis",
+      "demo": false,
+      "actiu": true,
+      "hash": "scrypt$16384$8$1$14e8db506872a71986306f7189ad3b03$fd82a8f68b3c27396ed5eecef1b10d5428fb29edd31796a06b97737a97b107b6"
     }
   ]
 }

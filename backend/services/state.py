@@ -21,7 +21,7 @@ def active_protocol() -> dict[str, Any]:
 
 
 def sim_now() -> str:
-    return db.kv_get("sim_now", "2027-01-31T00:00")
+    return db.kv_get("sim_now", "2027-02-01T00:00")
 
 
 def set_sim_now(value: str) -> None:

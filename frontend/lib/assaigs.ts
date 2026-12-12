@@ -11,6 +11,9 @@ export interface Assaig {
   origen: string;
   to: string | null;
   versio: string;
+  descripcio?: string | null;
+  fase?: string | null;
+  imatge?: string | null;
   /** Codis dels participants de l'assaig. */
   participants: string[];
   /** Propostes, incidències i sol·licituds que esperen una decisió. */
@@ -44,9 +47,9 @@ export function oblidarAssaig() {
 
 /** Catàleg d'assaigs amb el to de cada un. Els participants no hi tenen accés. */
 export function useAssaigs(actiu = true) {
-  const { data, error, isLoading } = useApi<Assaig[]>(actiu ? "/api/cataleg" : null);
+  const { data, error, isLoading, mutate } = useApi<Assaig[]>(actiu ? "/api/cataleg" : null);
   const assaigs = data?.map((a, i) => ({ ...a, tone: toAssaig(a.to ?? undefined, i) as ToAssaig }));
-  return { assaigs, error, isLoading };
+  return { assaigs, error, isLoading, mutate };
 }
 
 /** L'assaig actiu, amb el seu to. */

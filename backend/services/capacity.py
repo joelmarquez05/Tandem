@@ -103,6 +103,102 @@ def capacity_report(world: World, groups: list[str] | None = None) -> list[dict[
     return sorted(out, key=lambda x: ({"saturat": 0, "alerta": 1, "ok": 2}[x["nivell"]], x["grup"]))
 
 
+def monthly_workload(world: World) -> dict[str, list[dict[str, Any]]]:
+    """Càrrega mensual (minuts programats, pendents i oferta) per grup principal i en global."""
+    now_day = tu.unit_day(world.now)
+    buf_min = world.buffer_units * tu.UNIT_MIN
+    all_groups = sorted({r["grup"] for r in world.resources.values()})
+    res_to_group = {rid: r["grup"] for rid, r in world.resources.items()}
+
+    # 1. Minuts ja programats per (grup, mes)
+    booked: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
+    months_seen: set[str] = set()
+    for b in world.bookings:
+        if b["estat"] not in ACTIVE_BOOKING_STATES:
+            continue
+        start_u = tu.parse_datetime(b["inici"])
+        end_u = tu.parse_datetime(b["fi"])
+        dur_min = (end_u - start_u) * tu.UNIT_MIN
+        mes = b["inici"][:7]
+        months_seen.add(mes)
+        seen_groups: set[str] = set()
+        for rid in b["recursos"]:
+            g = res_to_group.get(rid)
+            if g and g not in seen_groups:
+                booked[g][mes] += dur_min
+                seen_groups.add(g)
+
+    # 2. Minuts pendents repartits proporcionalment dins la finestra de cada visita
+    pending: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
+    for pid, p in world.participants.items():
+        proto = world.for_participant(pid)
+        mine = [b for b in world.bookings if b["participant_id"] == pid and b["estat"] in ACTIVE_BOOKING_STATES]
+        have = {(b["visit_id"], b["activity_id"]) for b in mine}
+        d0 = None
+        for c in proto.config.get("restriccions", []):
+            if c["tipus"] == "dia_exacte_ancora":
+                for v in c["visites"]:
+                    a = next((b for b in mine if b["visit_id"] == v and b["activity_id"] == c["activitat"]), None)
+                    if a:
+                        d0 = tu.unit_day(tu.parse_datetime(a["inici"]))
+        visits = {v["id"]: v for v in proto.visits}
+        acts = proto.activities
+        for vid, aid in proto.required_tasks(p):
+            if (vid, aid) in have:
+                continue
+            lo, hi = _task_window(world, p, visits[vid], d0)
+            lo = max(lo, now_day)
+            if lo > hi:
+                continue
+            span = hi - lo + 1
+            dur_min = acts[aid]["durada_min"] + buf_min
+            per_day = dur_min / span
+            for d in range(lo, hi + 1):
+                mes = tu.day_date(d).strftime("%Y-%m")
+                months_seen.add(mes)
+                for g in acts[aid]["grups"]:
+                    pending[g][mes] += per_day
+
+    if not months_seen:
+        months_seen.add(world.now[:7])
+    months = sorted(months_seen)
+
+    # 3. Oferta total mensual per grup (descomptant tancaments)
+    supply: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
+    for g in all_groups:
+        for rid in world.resources_in_group(g):
+            for d, ivs in world.base_free.get(rid, {}).items():
+                if d < now_day or d in world.closures:
+                    continue
+                mes = tu.day_date(d).strftime("%Y-%m")
+                if mes in months_seen:
+                    supply[g][mes] += sum(e - s for s, e in ivs) * tu.UNIT_MIN
+
+    # Grups clínics principals per a l'agregat global (evita duplicar sala + professional)
+    primary = [g for g in ("NEU", "ENF", "NPS", "RM", "PET") if g in all_groups] or all_groups
+
+    def build_series(group_list: list[str]) -> list[dict[str, Any]]:
+        rows = []
+        for mes in months:
+            prog = round(sum(booked[g][mes] for g in group_list))
+            pend = round(sum(pending[g][mes] for g in group_list))
+            ofer = round(sum(supply[g][mes] for g in group_list))
+            ratio = round((prog + pend) / ofer, 3) if ofer else None
+            rows.append({
+                "mes": mes,
+                "programat_min": prog,
+                "pendent_min": pend,
+                "oferta_min": ofer,
+                "ratio": ratio,
+            })
+        return rows
+
+    result: dict[str, list[dict[str, Any]]] = {"TOTS": build_series(primary)}
+    for g in primary:
+        result[g] = build_series([g])
+    return result
+
+
 def utilization(world: World, days: int = 56) -> list[dict[str, Any]]:
     """Ocupació per grup de recursos en les properes setmanes (reserves de l'estudi sobre temps disponible)."""
     start = tu.unit_day(world.now)

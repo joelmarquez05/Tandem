@@ -6,9 +6,10 @@ from contextvars import ContextVar
 from pathlib import Path
 
 BACKEND_DIR = Path(__file__).resolve().parent
+STUDIES_PATH = BACKEND_DIR / "studies.json"
 STUDIES = {
     s["id"]: s
-    for s in json.loads((BACKEND_DIR / "studies.json").read_text(encoding="utf-8"))
+    for s in json.loads(STUDIES_PATH.read_text(encoding="utf-8"))
 }
 DEFAULT_STUDY = next(iter(STUDIES))
 ACTIVE_STUDY = ContextVar("study", default=DEFAULT_STUDY)

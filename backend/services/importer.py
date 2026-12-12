@@ -54,6 +54,10 @@ SECTION_BY_SERVICE = {
 
 
 def build_protocol(data_dir: Path, rules: dict[str, Any], resources: list[dict[str, Any]]) -> dict[str, Any]:
+    allowed_visits = set(rules["visites_incloses"]) if rules.get("visites_incloses") else None
+    raw_visits = [
+        r for r in _read(data_dir / "visites.csv") if allowed_visits is None or r["visit_id"] in allowed_visits
+    ]
     visits = [
         {
             "id": r["visit_id"],
@@ -63,8 +67,21 @@ def build_protocol(data_dir: Path, rules: dict[str, Any], resources: list[dict[s
             "ancora": r["ancora"],
             "ordre": i,
         }
-        for i, r in enumerate(_read(data_dir / "visites.csv"))
+        for i, r in enumerate(raw_visits)
     ]
+    visit_ids = {v["id"] for v in visits}
+    if allowed_visits is not None:
+        filtered_rules = []
+        for rule in rules.get("restriccions", []):
+            rv = rule.get("visites")
+            if isinstance(rv, list):
+                kept = [vid for vid in rv if vid in visit_ids]
+                if not kept:
+                    continue
+                filtered_rules.append({**rule, "visites": kept})
+            else:
+                filtered_rules.append(rule)
+        rules = {**rules, "restriccions": filtered_rules}
     building_by_group: dict[str, str] = {}
     for res in resources:
         building_by_group.setdefault(res["grup"], res["edifici"])
@@ -162,11 +179,26 @@ def import_study(data_dir: Path = DATA_DIR, rules_path: Path | None = None, *, r
     rules_path = rules_path or PROTOCOLS_DIR / (entry["protocol"] + ".rules.json")
     rules = json.loads(rules_path.read_text(encoding="utf-8"))
     if entry["id"] != DEFAULT_STUDY:
-        rules.update(study_id=entry["id"],nom=entry["nom"])
-        if "cohort" in entry:
+        rules.update(study_id=entry["id"], nom=entry["nom"])
+        if entry.get("versio"):
+            rules["version"] = entry["versio"]
+        if entry.get("descripcio"):
+            rules["descripcio"] = entry["descripcio"]
+        elif "cohort" in entry:
             rules["descripcio"] = f"Cohort sintètica de demostració basada en {entry['protocol']}. Agenda independent."
+        if entry.get("inici_simulacio"):
+            rules["inici_simulacio"] = entry["inici_simulacio"]
+        if entry.get("visites"):
+            rules["visites_incloses"] = list(entry["visites"])
+        if entry.get("marge_recurs_min") is not None:
+            rules.setdefault("parametres", {})["marge_recurs_min"] = int(entry["marge_recurs_min"])
+        if entry.get("trasllat_diferent_edifici_min") is not None:
+            rules.setdefault("parametres", {}).setdefault("trasllat_min", {})["diferent_edifici"] = int(
+                entry["trasllat_diferent_edifici_min"]
+            )
     protocol = build_protocol(data_dir, rules, resources)
     study_id = protocol["study_id"]
+    visit_ids = {v["id"] for v in protocol["visites"]}
 
     db.put("protocols", protocol["id"], protocol)
     db.put(
@@ -224,23 +256,24 @@ def import_study(data_dir: Path = DATA_DIR, rules_path: Path | None = None, *, r
 
     cohort = {p["id"] for p in participants}
     bookings = []
-    for r in _read(data_dir / "cites_inicials.csv"):
-        if r["participant_id"] not in cohort:
-            continue
-        bookings.append(
-            {
-                "id": r["appointment_id"],
-                "participant_id": r["participant_id"],
-                "study_id": study_id,
-                "visit_id": r["visit_id"],
-                "activity_id": r["activity_id"],
-                "inici": f"{r['data']}T{r['inici']}",
-                "fi": f"{r['data']}T{r['fi']}",
-                "recursos": _split(r["resource_ids"]),
-                "estat": "confirmada" if r["status"].upper() == "CONFIRMED" else "proposada",
-                "origen": "inicial",
-            }
-        )
+    if entry.get("cites_inicials", True):
+        for r in _read(data_dir / "cites_inicials.csv"):
+            if r["participant_id"] not in cohort or r["visit_id"] not in visit_ids:
+                continue
+            bookings.append(
+                {
+                    "id": r["appointment_id"],
+                    "participant_id": r["participant_id"],
+                    "study_id": study_id,
+                    "visit_id": r["visit_id"],
+                    "activity_id": r["activity_id"],
+                    "inici": f"{r['data']}T{r['inici']}",
+                    "fi": f"{r['data']}T{r['fi']}",
+                    "recursos": _split(r["resource_ids"]),
+                    "estat": "confirmada" if r["status"].upper() == "CONFIRMED" else "proposada",
+                    "origen": "inicial",
+                }
+            )
     db.put_many("bookings", [(b["id"], b) for b in bookings])
 
     catalog = []
@@ -279,7 +312,7 @@ def import_study(data_dir: Path = DATA_DIR, rules_path: Path | None = None, *, r
         )
     db.put_many("clinical_records", [(c["id"], c) for c in records])
 
-    sim_start = rules.get("inici_simulacio", "2027-01-31T00:00")
+    sim_start = rules.get("inici_simulacio", "2027-02-01T00:00")
     db.kv_set("sim_now", sim_start)
     db.kv_set("seq", {})
     db.put(

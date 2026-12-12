@@ -131,6 +131,11 @@ def kv_set(key: str, value: Any) -> None:
         )
 
 
+def kv_delete(key: str) -> None:
+    with _lock:
+        connect().execute("DELETE FROM kv WHERE key = ?", (key,))
+
+
 def collections_snapshot(names: list[str]) -> dict[str, list[dict[str, Any]]]:
     return {name: all(name) for name in names}
 

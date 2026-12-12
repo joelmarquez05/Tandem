@@ -5,13 +5,17 @@ import {
   BookOpen,
   CalendarDays,
   CalendarPlus,
+  Check,
+  ChevronDown,
   ClipboardList,
+  Clock,
   Ellipsis,
   History,
   Layers,
   LayoutGrid,
   LogOut,
   Menu,
+  RotateCcw,
   Sparkles,
   Users,
 } from "lucide-react";
@@ -21,13 +25,13 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { apiSend, buidarMemoria, refrescarTot, useApi } from "@/lib/api";
-import { useAssaigActual, useEstudiTriat } from "@/lib/assaigs";
-import { dataAmbDia, hora } from "@/lib/format";
-import { TONS } from "@/lib/imatges";
+import { triarAssaig, useAssaigActual, useAssaigs, useEstudiTriat } from "@/lib/assaigs";
+import { dataAmbDia, hora, mesCurt, parseData } from "@/lib/format";
 import { useAcces, useIdentitat } from "@/lib/rol";
 import { esborrarSessio, motiuSortida } from "@/lib/sessio";
 import type { EstatGeneral, Rol } from "@/types/api";
 import { ImatgeAssaig } from "./imatges";
+import { ConfiguracioDemo, obrirConfiguracioDemo, onClicLogoOcult } from "./demo-settings";
 import { avisar, Boto, Calaix, controlCls, cx, Toasts } from "./ui";
 
 interface Item {
@@ -58,7 +62,7 @@ const NAV: Item[] = [
 ];
 
 /** Apartats que caben a la barra; la resta van a «Més». */
-const A_LA_BARRA = 6;
+const A_LA_BARRA = 5;
 
 const ENTRAR = "/entrar";
 const ASSAIGS = "/assaigs";
@@ -127,15 +131,21 @@ export function Shell({ children }: { children: React.ReactNode }) {
   if (estat !== "autenticat" || aEntrar || calTriar || (aAssaigs && !personal)) {
     return <div className="min-h-dvh bg-paper" aria-busy="true" />;
   }
-  if (aAssaigs) {
-    return (
-      <>
-        {children}
-        <Toasts />
-      </>
-    );
-  }
-  return <StudyShell key={study}>{children}</StudyShell>;
+  const esCoord = identitat?.rol === "coordinacio";
+
+  return (
+    <>
+      {aAssaigs ? (
+        <>
+          {children}
+          <Toasts />
+        </>
+      ) : (
+        <StudyShell key={study}>{children}</StudyShell>
+      )}
+      {esCoord && <ConfiguracioDemo />}
+    </>
+  );
 }
 
 /** Tanca la sessió al servidor i al navegador. */
@@ -219,9 +229,20 @@ function StudyShell({ children }: { children: React.ReactNode }) {
       </a>
       <div className="no-print topframe">
         <div className="tandem-bar">
-          <Link href={inici(identitat.rol)} aria-label="Tàndem, inici" className="tandem-logo">
-            <Marca decoratiu />
-          </Link>
+          <div className="bar-brand">
+            <Link
+              href={inici(identitat.rol)}
+              aria-label="Tàndem, inici"
+              className="tandem-logo"
+              onClick={(e) => onClicLogoOcult(e, identitat.rol === "coordinacio")}
+            >
+              <Marca decoratiu />
+            </Link>
+            <span className="brand-sep" aria-hidden="true">
+              /
+            </span>
+            <SelectorAssaig />
+          </div>
           <nav className="desktop-nav" aria-label="Navegació principal">
             {barra.map((item) => {
               const count = estat && item.compte ? item.compte(estat) : 0;
@@ -250,6 +271,7 @@ function StudyShell({ children }: { children: React.ReactNode }) {
             )}
           </nav>
           <div className="bar-buttons">
+            {estat && <Rellotge estat={estat} />}
             <button className="ai-toggle" onClick={chat.obrir}>
               <Sparkles size={17} aria-hidden="true" />
               Flow AI
@@ -260,27 +282,44 @@ function StudyShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
         </div>
-        <BandaAssaig estat={estat} />
       </div>
       <Calaix obert={menu} tancar={() => setMenu(false)} titol="Navegació" amplada="max-w-sm">
-        <nav aria-label="Tots els apartats" className="grid gap-1">
-          {items.map((i) => (
-            <Link
-              className="navlink"
-              onClick={() => setMenu(false)}
-              key={i.href}
-              href={i.href}
-              aria-current={actiu(i.href) ? "page" : undefined}
-            >
-              <i.icona size={17} aria-hidden="true" />
-              {i.text}
+        <div className="flex min-h-full flex-col justify-between gap-6">
+          <nav aria-label="Tots els apartats" className="grid gap-1">
+            {items.map((i) => (
+              <Link
+                className="navlink"
+                onClick={() => setMenu(false)}
+                key={i.href}
+                href={i.href}
+                aria-current={actiu(i.href) ? "page" : undefined}
+              >
+                <i.icona size={17} aria-hidden="true" />
+                {i.text}
+              </Link>
+            ))}
+            <Link className="navlink mt-3" href={ASSAIGS} onClick={() => setMenu(false)}>
+              <ArrowLeftRight size={17} aria-hidden="true" />
+              Canvia d&apos;assaig
             </Link>
-          ))}
-          <Link className="navlink mt-3" href={ASSAIGS} onClick={() => setMenu(false)}>
-            <ArrowLeftRight size={17} aria-hidden="true" />
-            Canvia d&apos;assaig
-          </Link>
-        </nav>
+          </nav>
+
+          {identitat.rol === "coordinacio" && (
+            <div className="border-t border-linia pt-4">
+              <button
+                type="button"
+                className="navlink w-full text-tinta-2 hover:bg-paper-2 hover:text-tinta"
+                onClick={() => {
+                  setMenu(false);
+                  obrirConfiguracioDemo();
+                }}
+              >
+                <RotateCcw size={17} aria-hidden="true" />
+                Reinicia la demo
+              </button>
+            </div>
+          )}
+        </div>
       </Calaix>
       <main id="contingut" className="mx-auto max-w-[96rem] px-4 pb-14 pt-5 md:px-7 lg:px-10">
         {children}
@@ -298,51 +337,78 @@ function StudyShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Franja amb el color i la imatge de l'assaig actiu: deixa clar on s'està treballant. */
-function BandaAssaig({ estat }: { estat?: EstatGeneral }) {
-  const assaig = useAssaigActual();
-  if (!assaig) return <div className="study-band study-band-buida" aria-hidden="true" />;
-  const t = TONS[assaig.tone];
-  const n = assaig.participants.length;
-  return (
-    <section className="study-band" aria-label={`Assaig actiu: ${assaig.nom}`} style={{ color: t.text }}>
-      <div className="study-band-fons" style={{ background: t.fons }} aria-hidden="true">
-        <Ones />
-      </div>
-      <span className="study-band-imatge">
-        <ImatgeAssaig id={assaig.id} nom={assaig.nom} to={assaig.tone} />
-      </span>
-      <div className="min-w-0">
-        <p className="study-band-nom">{assaig.nom}</p>
-        <p className="study-band-detall">
-          {assaig.origen}, protocol {assaig.versio}, {n} {n === 1 ? "participant" : "participants"}
-        </p>
-      </div>
-      <div className="study-band-accions">
-        {estat && <Rellotge estat={estat} />}
-        <Link href={ASSAIGS} className="study-band-canvi">
-          <ArrowLeftRight size={16} aria-hidden="true" />
-          <span>Canvia d&apos;assaig</span>
-        </Link>
-      </div>
-    </section>
-  );
-}
+/** Selector d'assaig integrat al costat del logotip, sense duplicar la capçalera. */
+function SelectorAssaig() {
+  const { assaigs } = useAssaigs();
+  const actual = useAssaigActual();
+  const [obert, setObert] = useState(false);
 
-function Ones() {
+  if (!actual) return <span className="study-switcher study-switcher-buit" aria-hidden="true" />;
+
   return (
-    <svg viewBox="0 0 800 80" preserveAspectRatio="none">
-      {Array.from({ length: 12 }, (_, n) => (
-        <path
-          key={n}
-          d={`M300 ${70 - n * 2} C420 ${-10 + n * 4} 520 ${110 - n * 3} 640 ${40 + n} S760 ${20 + n * 2} 820 ${50 - n}`}
-          stroke="white"
-          strokeWidth="1"
-          fill="none"
-          opacity={0.16 + n / 50}
-        />
-      ))}
-    </svg>
+    <div className="relative min-w-0">
+      <button
+        type="button"
+        className="study-switcher"
+        aria-haspopup="menu"
+        aria-expanded={obert}
+        onClick={() => setObert((v) => !v)}
+        title={`${actual.nom} · ${actual.origen}, protocol ${actual.versio}`}
+      >
+        <span className="truncate">{actual.nom}</span>
+        <ChevronDown size={15} aria-hidden="true" className={cx("shrink-0 text-tinta-2 transition-transform", obert && "rotate-180")} />
+      </button>
+
+      {obert && (
+        <>
+          <button aria-label="Tanca el selector d'assaigs" className="fixed inset-0 z-30 cursor-default" onClick={() => setObert(false)} />
+          <div
+            role="menu"
+            aria-label="Assaigs disponibles"
+            className="study-popover"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setObert(false);
+            }}
+          >
+            <p className="study-popover-titol">Assaigs disponibles</p>
+            <div className="grid gap-1">
+              {assaigs?.map((a) => {
+                const esActual = a.id === actual.id;
+                const n = a.participants.length;
+                return (
+                  <button
+                    key={a.id}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={esActual}
+                    className="study-option"
+                    onClick={() => {
+                      setObert(false);
+                      if (!esActual) triarAssaig(a.id);
+                    }}
+                  >
+                    <span className="study-option-img">
+                      <ImatgeAssaig id={a.id} nom={a.nom} to={a.tone} imatge={a.imatge} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <strong className="block truncate text-sm font-bold text-tinta">{a.nom}</strong>
+                      <small className="block truncate text-xs text-tinta-2">
+                        {a.origen} · {n} {n === 1 ? "participant" : "participants"}
+                      </small>
+                    </span>
+                    {esActual && <Check size={16} aria-hidden="true" className="shrink-0 text-ruta" />}
+                  </button>
+                );
+              })}
+            </div>
+            <Link href={ASSAIGS} role="menuitem" className="study-popover-tots" onClick={() => setObert(false)}>
+              <ArrowLeftRight size={15} aria-hidden="true" />
+              <span>Tots els assaigs</span>
+            </Link>
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -358,6 +424,11 @@ function Marca({ decoratiu = false }: { decoratiu?: boolean }) {
       unoptimized
     />
   );
+}
+
+function dataSimulacioCurta(iso: string): string {
+  const d = parseData(iso);
+  return `${d.getUTCDate()} ${mesCurt(d.getUTCMonth())} ${d.getUTCFullYear()}`;
 }
 
 /** Data de la simulació. Coordinació la pot canviar i pot tornar a un estat desat. */
@@ -392,12 +463,10 @@ function Rellotge({ estat }: { estat: EstatGeneral }) {
           setObert(!obert);
         }}
         className="simulation-clock"
-        title={pot ? "Canvia la data o restableix la simulació" : "Data de simulació"}
+        title={`Simulació: ${dataAmbDia(estat.sim_now, true)}, ${hora(estat.sim_now)}`}
       >
-        <span>Simulació</span>
-        <b className="tabular">
-          {dataAmbDia(estat.sim_now, true)}, {hora(estat.sim_now)}
-        </b>
+        <Clock size={15} aria-hidden="true" className="shrink-0 text-tinta-2" />
+        <span className="tabular">{dataSimulacioCurta(estat.sim_now)}</span>
       </button>
       {obert && (
         <>

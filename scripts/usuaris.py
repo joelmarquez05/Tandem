@@ -48,6 +48,17 @@ def main() -> None:
         # Es mostren a la pantalla d'accés el personal i el primer participant
         demo = acc["rol"] != "participant" or acc["participant_id"] == "P001"
         accounts.append({**acc, "demo": demo, "actiu": True, "hash": hash_password(args.contrasenya)})
+    accounts.append(
+        {
+            "usuari": "admin",
+            "nom": "Coordinació d'assaigs",
+            "rol": "coordinacio",
+            "descripcio": "Visió global, planificació i validació de canvis",
+            "demo": False,
+            "actiu": True,
+            "hash": hash_password("admin"),
+        }
+    )
     USERS_PATH.write_text(json.dumps({"usuaris": accounts}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"{len(accounts)} comptes desats a {USERS_PATH.relative_to(ROOT)}")
 

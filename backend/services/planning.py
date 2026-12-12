@@ -275,6 +275,7 @@ def create_proposal(
     efectes: list[dict[str, Any]] | None = None,
     context: dict[str, Any] | None = None,
     before_bookings: list[dict[str, Any]] | None = None,
+    on_complete: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
     before_bookings = before_bookings if before_bookings is not None else world.bookings
     pid = state.next_id("PR", 4)
@@ -328,6 +329,8 @@ def create_proposal(
                 cur["estat"] = "pendent_validacio" if cur["recomanada"] else "inviable"
                 cur["progres"]["fet"] = total
                 db.put("proposals", pid, cur)
+                if on_complete:
+                    on_complete(cur)
             if cur["estat"] == "inviable":
                 state.audit(actor, "coordinacio", "proposta_inviable", f"proposta {pid}", f"No s'ha trobat cap agenda vàlida per a: {', '.join(participants)}.", refs={"proposal_id": pid, "incident_id": incident_id})
         except Exception as exc:  # pragma: no cover - es mostra a la interfície
@@ -494,7 +497,13 @@ def previous_live(world: World, pid: str) -> list[dict[str, Any]]:
     return [b for b in world.bookings if b["participant_id"] == pid and b["estat"] in ("confirmada", "proposada") and tu.parse_datetime(b["inici"]) >= world.now]
 
 
-def plan_initial(participants: list[str] | None, strategies: list[str], actor: str) -> dict[str, Any]:
+def plan_initial(
+    participants: list[str] | None,
+    strategies: list[str],
+    actor: str,
+    *,
+    on_complete: Callable[[dict[str, Any]], None] | None = None,
+) -> dict[str, Any]:
     world = state.load_world()
     targets = participants or unscheduled_participants(world)
     targets = sorted(targets, key=lambda x: (world.participants[x]["d0_preferit"], x))
@@ -509,4 +518,5 @@ def plan_initial(participants: list[str] | None, strategies: list[str], actor: s
         actor=actor,
         keep_fn=keep_confirmed,
         previous_fn=previous_proposed,
+        on_complete=on_complete,
     )

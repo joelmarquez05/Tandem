@@ -1,5 +1,5 @@
 [
   {"id":"NEURO-RUTA-02","nom":"NEURO-RUTA 02","protocol":"NEURO-RUTA-02","origen":"Repte Sant Pau","to":"blau"},
-  {"id":"MEMORIA-01","nom":"MEMÒRIA 01","protocol":"NEURO-RUTA-02","origen":"Demo sintètica","to":"turquesa","cohort":["P001","P002","P003","P004","P005","P006"]},
-  {"id":"HORITZO-03","nom":"HORITZÓ 03","protocol":"NEURO-RUTA-02","origen":"Demo sintètica","to":"lila","cohort":["P001","P003","P008","P010"]}
+  {"id":"MEMORIA-01","nom":"MEMÒRIA 01","protocol":"NEURO-RUTA-02","origen":"Repte Exemple 1","to":"turquesa","cohort":["P001","P002","P003","P004","P005","P006"]},
+  {"id":"HORITZO-03","nom":"HORITZÓ 03","protocol":"NEURO-RUTA-02","origen":"Repte Exemple 2","to":"lila","cohort":["P001","P003","P008","P010"]}
 ]

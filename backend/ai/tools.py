@@ -315,7 +315,7 @@ class Toolkit:
             if r["participant_id"] == participant
             and (r["data"], minutes(r["inici"]))
             >= (
-                getattr(self.db, "today", "2027-01-31"),
+                getattr(self.db, "today", "2027-02-01"),
                 getattr(self.db, "current_minute", 0),
             )
             and not (
@@ -327,7 +327,7 @@ class Toolkit:
         if obligatori:
             windows = [{"dia_setmana_iso": i, "inici": inici, "fi": fi} for i in dies]
             period = dates(
-                max("2027-01-31", (day(p["d0_min"]) - timedelta(days=28)).isoformat()),
+                max("2027-02-01", (day(p["d0_min"]) - timedelta(days=28)).isoformat()),
                 (day(p["d0_max"]) - timedelta(days=1)).isoformat(),
             )
             required = ["A06"] + (
@@ -426,7 +426,7 @@ class Toolkit:
                 for pid, p in self.db.people.items():
                     window = dates(
                         max(
-                            "2027-01-31",
+                            "2027-02-01",
                             (day(p["d0_min"]) - timedelta(days=28)).isoformat(),
                         ),
                         (day(p["d0_max"]) - timedelta(days=1)).isoformat(),

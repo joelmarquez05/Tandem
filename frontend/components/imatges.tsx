@@ -12,20 +12,22 @@ export function ImatgeAssaig({
   id,
   nom,
   to,
+  imatge,
   className,
   rotul = false,
 }: {
   id: string;
   nom: string;
   to: ToAssaig;
+  imatge?: string | null;
   className?: string;
   /** Mostra el text «Imatge de l'assaig» a l'espai reservat (pantalles grans). */
   rotul?: boolean;
 }) {
-  const src = IMATGES_ASSAIG[id];
+  const src = imatge || IMATGES_ASSAIG[id];
   if (src) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={src} alt={`Imatge de ${nom}`} className={cx("h-full w-full object-cover", className)} />;
+    return <img src={src} alt={`Imatge il·lustrativa de ${nom}`} className={cx("h-full w-full object-cover", className)} />;
   }
   const t = TONS[to];
   return (
@@ -60,13 +62,14 @@ export function ImatgeAssaig({
 }
 
 const MIDES = {
+  xs: "h-6 w-6 rounded-full",
   sm: "h-9 w-9 rounded-[10px]",
   md: "h-14 w-14 rounded-[14px]",
   lg: "h-24 w-24 rounded-[20px]",
   xl: "h-36 w-36 rounded-[26px]",
 } as const;
 
-const ICONA = { sm: 18, md: 26, lg: 44, xl: 64 } as const;
+const ICONA = { xs: 14, sm: 18, md: 26, lg: 44, xl: 64 } as const;
 
 // Fons suaus per distingir els participants mentre no tenen foto
 const FONS_PERSONA = ["#dfe4fb", "#d9f0ee", "#efe0f5", "#e8e4dc", "#dcebf7", "#f3e3dc"];
@@ -79,7 +82,7 @@ export function FotoParticipant({ id, mida = "md", className }: { id: string; mi
   const src = FOTOS_PARTICIPANT[id];
   if (src) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={src} alt={`Foto de ${id}`} className={cx("shrink-0 object-cover", MIDES[mida], className)} />;
+    return <img src={src} alt={`Retrat fictici de ${id}`} className={cx("shrink-0 object-cover", MIDES[mida], className)} />;
   }
   const n = Number(id.replace(/\D/g, "")) || 0;
   return (

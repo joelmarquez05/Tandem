@@ -36,7 +36,9 @@ def compute_alerts(world: World | None = None) -> list[dict[str, Any]]:
         elif inc["estat"] == "oberta":
             n = len(inc.get("impacte", {}).get("cites_afectades", []))
             out.append(_a(f"inc-open-{inc['id']}", "informativa" if not n else "operativa", f"Incidència oberta: {inc['titol']}", f"{n} cites afectades. Calcula alternatives per reprogramar." if n else "Encara no afecta cap cita vigent.", href=f"/incidencies/{inc['id']}", accio="Calcular alternatives", refs={"incident_id": inc["id"]}))
-    for p in db.all("proposals"):
+    proposals = db.all("proposals")
+    has_pending_plan = any(p["estat"] == "pendent_validacio" and not p.get("incident_id") for p in proposals)
+    for p in proposals:
         if p["estat"] == "pendent_validacio":
             out.append(_a(f"prop-{p['id']}", "pendent_validacio", f"Pendent de validar: {p['titol']}", "Revisa les alternatives i l'impacte en cites confirmades abans d'aplicar-les.", href=f"/propostes/{p['id']}", accio="Revisar alternatives", refs={"proposal_id": p["id"]}))
         elif p["estat"] == "inviable" and not (p.get("incident_id") and (db.get("incidents", p["incident_id"]) or {}).get("estat") in ("escalada", "descartada", "resolta")):
@@ -50,10 +52,10 @@ def compute_alerts(world: World | None = None) -> list[dict[str, Any]]:
     for pid, vs in by_rule.items():
         out.append(_a(f"conf-{pid}", "conflicte", f"{pid}: {len(vs)} conflictes a l'agenda", vs[0]["missatge"], href=f"/participants/{pid}" if pid != "-" else "/agenda", accio="Revisar", refs={"participant_id": pid, "regles": sorted({v['regla'] for v in vs})}))
 
-    # Operatives: activitats pendents de programar, resultats pendents, sol·licituds
+    # Operatives: activitats pendents de programar (només si no hi ha ja una proposta base pendent de validar), resultats pendents, sol·licituds
     summaries = {pid: participant_summary(world, pid) for pid in world.participants}
     unplanned = [s for s in summaries.values() if s["pendents_programar"] > 0]
-    if unplanned:
+    if unplanned and not has_pending_plan:
         total = sum(s["pendents_programar"] for s in unplanned)
         out.append(_a("op-unplanned", "operativa", f"{len(unplanned)} participants amb activitats sense programar", f"{total} activitats obligatòries o activades encara no tenen cita.", href="/planificacio", accio="Planificar", refs={"participants": [s["id"] for s in unplanned]}))
     for s in summaries.values():

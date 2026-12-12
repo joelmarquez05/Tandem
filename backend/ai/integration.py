@@ -176,7 +176,7 @@ class LiveToolkit(Toolkit):
         key = ACTIVE_STUDY.get()
         self.instructions = (
             agent.SYSTEM.replace("NEURO-RUTA 02", STUDIES[key]["nom"])
-            .replace("31/01/2027", state.sim_now())
+            .replace("01/02/2027", state.sim_now())
             .replace("de l'agenda base", "de l'agenda vigent")
         )
         self.instructions += " Treballes dins Tàndem. Per a PR usa proposta_motor i per a INC usa detall_incidencia. Compara cobertura abans d'espera. No afirmis optimalitat global ni confonguis un límit de temps amb inviabilitat. Els exemples de demostració comparteixen el protocol de referència. Només coordinació pot registrar canvis."
@@ -202,7 +202,7 @@ class LiveToolkit(Toolkit):
 
     @tool("Estat de l’assaig", registry=live)
     def resum_estudi(self):
-        """Estat vigent, rellotge de simulació, participants i propostes recents de l'estudi actiu."""
+        """Estat vigent, rellotge de simulació, participants, incidències, propostes i darrers moviments d'auditoria."""
         s = get_state()
         return {
             "estudi": s["protocol"],
@@ -210,6 +210,13 @@ class LiveToolkit(Toolkit):
             "comptes": s["comptes"],
             "propostes": [
                 pick(p, "id titol estat recomanada") for p in db.all("proposals")[-6:]
+            ],
+            "incidencies": [
+                pick(i, "id titol tipus estat motiu") for i in db.all("incidents")[-6:]
+            ],
+            "auditoria_recent": [
+                pick(a, "at actor rol accio entitat descripcio motiu validacio")
+                for a in db.all("audit")[-10:]
             ],
         }
 
