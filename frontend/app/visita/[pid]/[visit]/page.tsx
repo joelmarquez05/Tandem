@@ -80,7 +80,7 @@ export default function VisitaPage() {
   return (
     <div className="max-w-5xl">
       <Capcalera
-        tornar={{ href: `/participants/${pid}`, text: `Participant ${pid}` }}
+        tornar={{ href: "/visita", text: "Registre de visita" }}
         titol={`${tpl.visita.nom}, participant ${pid}`}
         subtitol={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
