@@ -1,4 +1,4 @@
-# TrialFlow
+# Tàndem
 
 Projecte per a BitsxLaMarató 2026, impulsat pel repte de la Unitat de Memòria de Sant Pau. TrialFlow ajuda l’equip a coordinar assaigs clínics: segueix l’estat de cada participant, programa les visites dins les finestres del protocol i proposa reprogramacions quan hi ha incidències, sempre amb validació humana.
 
