@@ -1,4 +1,4 @@
-# Laboratori de Flow AI
+# Laboratori de TrIA
 
 Interfície en català per provar les consultes a GPT-6 Luna, les eines deterministes i la integració amb el planificador. La base és NEURO-RUTA 02 a les 00.00 del 31 de gener de 2027, hora de Barcelona. Tot el material és sintètic.
 
@@ -19,7 +19,7 @@ python -m pip install -r backend/ai/requirements.txt
 python -m backend.ai.app
 ```
 
-Obre [Flow AI](http://127.0.0.1:8010/) o la [documentació interactiva](http://127.0.0.1:8010/docs). Atura el servidor amb Ctrl+C.
+Obre [TrIA](http://127.0.0.1:8010/) o la [documentació interactiva](http://127.0.0.1:8010/docs). Atura el servidor amb Ctrl+C.
 
 ## Guió de prova
 

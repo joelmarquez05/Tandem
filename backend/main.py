@@ -46,6 +46,11 @@ async def invalid_request(request: Request, exc: RequestValidationError):
     )
 
 
+@app.exception_handler(db.StudyNotFoundError)
+async def study_not_found(request: Request, exc: db.StudyNotFoundError):
+    return JSONResponse({"detail": str(exc)}, 404)
+
+
 # Rutes que no demanen sessió
 PUBLIC_PATHS = {"/api/auth/login", "/api/auth/comptes-demo"}
 
@@ -60,7 +65,8 @@ async def select_study(request: Request, call_next):
         if not user:
             return JSONResponse({"detail": "La sessió no és vàlida o ha caducat. Torna a iniciar la sessió."}, 401)
     role = user["rol"] if user else None
-    key = request.headers.get("X-Estudi", DEFAULT_STUDY)
+    # El reinici de la demo és global i pot eliminar l'assaig que era actiu.
+    key = DEFAULT_STUDY if path == "/api/simulacio/demo" else request.headers.get("X-Estudi", DEFAULT_STUDY)
     if role == "participant":
         # Cada participant només veu el seu estudi
         key = user.get("estudi") or DEFAULT_STUDY

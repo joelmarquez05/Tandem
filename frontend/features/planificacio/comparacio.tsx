@@ -1,6 +1,6 @@
 "use client";
 
-import { Codi, cx, Estat } from "@/components/ui";
+import { cx, Estat } from "@/components/ui";
 import { dataHora, hores, minuts } from "@/lib/format";
 import type { Alternativa, Metriques } from "@/types/api";
 
@@ -32,25 +32,16 @@ const FILES: Fila[] = [
   },
   { etiqueta: "Recursos amb canvis", valor: (m) => m.recursos_afectats.length, ordre: (m) => m.recursos_afectats.length },
   { etiqueta: "Primera cita", valor: (m) => (m.primera_cita ? dataHora(m.primera_cita) : "—") },
-  { etiqueta: "Temps de càlcul", valor: (m) => `${m.temps_calcul_s.toLocaleString("ca-ES")} s` },
 ];
-
-export function motiuRecomanada(tipus: "planificacio" | "reprogramacio"): string {
-  return tipus === "reprogramacio"
-    ? "Afecta menys cites confirmades i, a igualtat, demana menys dies presencials."
-    : "Demana menys dies presencials i, a igualtat, menys espera.";
-}
 
 export function Comparacio({
   alternatives,
   seleccionada,
   triar,
-  recomanada,
 }: {
   alternatives: Alternativa[];
   seleccionada: string | null;
   triar: (id: string) => void;
-  recomanada: string | null;
 }) {
   const valides = alternatives.filter((a) => a.estat !== "inviable");
   const millor = (f: Fila): number | null => {
@@ -70,14 +61,15 @@ export function Comparacio({
               return (
                 <th key={a.id} className={cx("px-4 py-3 text-left font-normal", sel && "bg-ruta-clar/60")}>
                   <label className="flex cursor-pointer items-start gap-2.5">
-                    <input type="radio" name="alternativa" checked={sel} onChange={() => triar(a.id)} className="mt-1 h-4 w-4 accent-[var(--color-ruta)]" />
+                    <input type="radio" name="alternativa-indicadors" checked={sel} onChange={() => triar(a.id)} className="mt-1 h-4 w-4 accent-[var(--color-ruta)]" />
                     <span>
                       <span className="block font-semibold text-tinta">{a.nom}</span>
-                      <span className="mt-1 flex flex-wrap gap-1.5">
-                        {a.id === recomanada && <Estat to="ruta">Recomanada</Estat>}
-                        {a.estat === "parcial" && <Estat to="pendent">Parcial</Estat>}
-                        {a.estat === "inviable" && <Estat to="conflicte">Sense agenda</Estat>}
-                      </span>
+                      {a.estat !== "ok" && (
+                        <span className="mt-1 flex flex-wrap gap-1.5">
+                          {a.estat === "parcial" && <Estat to="pendent">Parcial</Estat>}
+                          {a.estat === "inviable" && <Estat to="conflicte">Sense agenda</Estat>}
+                        </span>
+                      )}
                     </span>
                   </label>
                 </th>
@@ -108,9 +100,6 @@ export function Comparacio({
           })}
         </tbody>
       </table>
-      <p className="px-5 py-2.5 text-xs text-tinta-3">
-        En verd, el millor valor de cada indicador. Les regles dures (<Codi>R01</Codi>–<Codi>R12</Codi>) es compleixen en totes les alternatives amb agenda.
-      </p>
     </div>
   );
 }
@@ -140,15 +129,14 @@ export function TriaAlternatives({
   tipus,
   seleccionada,
   triar,
-  recomanada,
 }: {
   alternatives: Alternativa[];
   tipus: "planificacio" | "reprogramacio";
   seleccionada: string | null;
   triar: (id: string) => void;
-  recomanada: string | null;
 }) {
   const valides = alternatives.filter((a) => a.estat !== "inviable");
+  const mostraEstats = alternatives.some((a) => a.estat !== "ok");
   const claus = CLAUS[tipus];
   const millor = claus.map((c) => {
     if (valides.length < 2) return null;
@@ -167,7 +155,7 @@ export function TriaAlternatives({
             <label
               key={a.id}
               className={cx(
-                "relative flex cursor-pointer flex-col rounded-[15px] border-2 bg-superficie p-4 transition-colors",
+                "relative flex cursor-pointer flex-col rounded-[15px] border-2 bg-superficie p-4 transition-colors focus-within:outline-2 focus-within:outline-ruta",
                 sel ? "border-ruta shadow-[0_6px_24px_rgba(75,92,224,0.16)]" : "border-transparent outline outline-1 outline-linia hover:outline-linia-forta",
                 inviable && "opacity-70",
               )}
@@ -179,11 +167,12 @@ export function TriaAlternatives({
                   {sel && <span className="h-2 w-2 rounded-full bg-white" />}
                 </span>
               </span>
-              <span className="mt-1.5 flex min-h-6 flex-wrap gap-1.5">
-                {a.id === recomanada && <Estat to="ruta">Recomanada</Estat>}
-                {a.estat === "parcial" && <Estat to="pendent">Parcial</Estat>}
-                {inviable && <Estat to="conflicte">Sense agenda</Estat>}
-              </span>
+              {mostraEstats && (
+                <span className="mt-1.5 flex min-h-6 flex-wrap gap-1.5">
+                  {a.estat === "parcial" && <Estat to="pendent">Parcial</Estat>}
+                  {inviable && <Estat to="conflicte">Sense agenda</Estat>}
+                </span>
+              )}
               <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-linia pt-3">
                 {claus.map((c, i) => {
                   const best = !inviable && millor[i] !== null && c.ordre(a.metriques) === millor[i];

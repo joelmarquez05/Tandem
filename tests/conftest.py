@@ -1,9 +1,12 @@
 """Proves sense dades de treball ni cap clau de pagament."""
 
+import json
 import os
 import sys
 import tempfile
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "backend")]
@@ -13,6 +16,21 @@ os.environ["OPENAI_API_KEY"] = ""
 
 
 DEMO_PASSWORD = "tandem2027"
+
+
+@pytest.fixture(scope="session", autouse=True)
+def demo_catalog(tmp_path_factory):
+    from config import STUDIES
+    from services import studies
+
+    path = tmp_path_factory.mktemp("cataleg") / "studies.json"
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        for study_id in tuple(STUDIES):
+            if study_id not in studies.DEMO_STUDY_IDS:
+                monkeypatch.delitem(STUDIES, study_id)
+        path.write_text(json.dumps(list(STUDIES.values())), encoding="utf-8")
+        monkeypatch.setattr(studies, "STUDIES_PATH", path)
+        yield path
 
 
 def login(client, usuari: str, contrasenya: str = DEMO_PASSWORD) -> dict[str, str]:

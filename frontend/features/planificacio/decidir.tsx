@@ -131,7 +131,6 @@ function Targeta({
 /* --- Proposta de planificació --------------------------------------------------------------- */
 function TargetaProposta({ p }: { p: Proposta }) {
   const e = ESTAT_PROPOSTA[p.estat];
-  const rec = p.alternatives.find((a) => a.id === p.recomanada);
   return (
     <Targeta
       to="blau"
@@ -151,15 +150,7 @@ function TargetaProposta({ p }: { p: Proposta }) {
       {p.estat === "calculant" ? (
         <Progres fet={p.progres.fet} total={p.progres.total} />
       ) : (
-        <p className="text-tinta-2">
-          {plural(p.alternatives.length, "alternativa", "alternatives")}
-          {rec && (
-            <>
-              . Recomanada: <span className="font-semibold text-tinta">{rec.nom}</span>
-            </>
-          )}
-          .
-        </p>
+        <p className="text-tinta-2">{plural(p.alternatives.length, "alternativa", "alternatives")}.</p>
       )}
     </Targeta>
   );

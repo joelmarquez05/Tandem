@@ -9,6 +9,7 @@ from __future__ import annotations
 import time
 
 import pytest
+from database import db
 from fastapi.testclient import TestClient
 from conftest import login
 from main import app
@@ -36,10 +37,19 @@ def client():
 
 @pytest.fixture(scope="module")
 def planned(client):
-    r = client.post("/api/planificacio", json={"estrategies": ["equilibrada", "menys_dies", "primera_data"]}, headers=COORD)
+    strategies = ["equilibrada", "menys_dies", "primera_data"]
+    r = client.post("/api/planificacio", json={"estrategies": strategies}, headers=COORD)
     assert r.status_code == 200, r.text
+    repeated = client.post("/api/planificacio", json={"estrategies": strategies[::-1]}, headers=COORD)
+    assert repeated.status_code == 200 and repeated.json()["id"] == r.json()["id"]
     p = wait(client, r.json()["id"])
     assert p["estat"] == "pendent_validacio", p.get("error")
+    original = db.get("proposals", p["id"])
+    assert original is not None
+    db.put("proposals", "PR0999", {**original, "id": "PR0999"})
+    listed = client.get("/api/propostes").json()
+    assert [proposal["id"] for proposal in listed if proposal["estat"] == "pendent_validacio"] == [p["id"]]
+    assert client.get("/api/estat").json()["comptes"]["propostes_pendents"] == 1
     return p
 
 
@@ -51,10 +61,12 @@ def test_base_plan_is_valid(client, planned):
         assert m["participants_planificats"] == 10
         assert m["obligatories_dins_finestra"] == m["obligatories_total"]
     # Les cites inicials AP001 i AP002 es mantenen
-    rec = next(a for a in planned["alternatives"] if a["id"] == planned["recomanada"])
-    kept = [c for c in rec["canvis"] if c["booking_id"] in ("AP001", "AP002")]
+    triada = next(a for a in planned["alternatives"] if a["id"] == "equilibrada")
+    kept = [c for c in triada["canvis"] if c["booking_id"] in ("AP001", "AP002")]
     assert all(c["tipus"] == "mantinguda" for c in kept)
-    r = client.post(f"/api/propostes/{planned['id']}/aprovar", json={"motiu": "Pla base"}, headers=COORD)
+    aprovar = f"/api/propostes/{planned['id']}/aprovar"
+    assert client.post(aprovar, json={"motiu": "Pla base"}, headers=COORD).status_code == 422
+    r = client.post(aprovar, json={"alternativa": triada["id"], "motiu": "Pla base"}, headers=COORD)
     assert r.status_code == 200, r.text
     alerts = client.get("/api/alertes", headers=COORD).json()
     assert not [a for a in alerts if a["tipus"] == "conflicte"]

@@ -23,9 +23,9 @@ El servidor treu el rol, el nom, la secció i el participant de la sessió. No t
 
 `X-Estudi` indica en quin estudi treballa el personal. Per als participants, el servidor fa servir sempre l'estudi del seu compte.
 
-### Flow AI
+### TrIA
 
-Tots els perfils poden fer servir Flow AI (`/api/ai/chat` i `/api/ai/info`).
+Tots els perfils poden fer servir TrIA (`/api/ai/chat` i `/api/ai/info`).
 
 - **Personal:** té les eines de consulta de l'estudi actiu. Coordinació també hi té el mode d'eines locals i pot adjuntar plans. Cap eina canvia l'agenda; les incidències que proposa s'han de registrar i validar.
 - **Participant:** fa servir un assistent a part (`backend/ai/participant.py`) que només llegeix la seva agenda, les seves sol·licituds i el contacte de l'equip. No pot cridar `/api/ai/tools/*`.
@@ -83,7 +83,7 @@ cd backend && uv run python ../scripts/usuaris.py --contrasenya <nova>
 | --- | --- | --- |
 | POST | `/planificacio` | `{participants?, estrategies?}`: crea una proposta i la calcula en segon pla |
 | GET | `/propostes`, `/propostes/{id}` | Propostes amb estat, progrés, alternatives, mètriques, canvis i causes d’inviabilitat |
-| POST | `/propostes/{id}/aprovar` | `{alternativa?, motiu}`: aplica l’alternativa triada (o la recomanada) |
+| POST | `/propostes/{id}/aprovar` | `{alternativa, motiu}` aplica l’alternativa triada |
 | POST | `/propostes/{id}/rebutjar` | `{motiu}` |
 
 ### Incidències i sol·licituds

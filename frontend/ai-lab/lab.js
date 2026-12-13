@@ -341,7 +341,7 @@ function openTool(t, args = t.example, title = t.title) {
     "primary",
   );
   const explain = button(
-    "Pregunta a Flow AI",
+    "Pregunta a TrIA",
     () => {
       try {
         const input = parse();
@@ -581,7 +581,7 @@ $("composer").onsubmit = async (ev) => {
   controller = new AbortController();
   busy(true);
   const reply = node("article", "", "assistant"),
-    mark = node("div", "Flow AI", "wordmark");
+    mark = node("div", "TrIA", "wordmark");
   mark.prepend(icon("spark"));
   const progress = node("div", "Analitzant la consulta…", "loading");
   reply.append(mark, progress);

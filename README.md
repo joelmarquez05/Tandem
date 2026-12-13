@@ -13,7 +13,7 @@ Totes les dades són sintètiques. El prototip no és apte per a decisions clín
 - **Recursos i capacitat.** Compara la demanda amb l’oferta de cada grup de recursos i avisa del risc de saturació. Cada secció confirma la disponibilitat dels seus recursos (E08).
 - **Portal del participant.** Mostra la propera visita en un llenguatge planer i permet confirmar l’assistència i demanar un canvi (E10).
 - **Registre de visita.** Ofereix plantilles per professional, la revisió dels efectes adversos actius, la medicació i les puntuacions prèvies, i un esborrany del curs clínic per revisar i validar.
-- **Flow AI.** Tots els perfils poden fer-hi consultes. Coordinació hi té totes les eines; els participants, un assistent que només veu la seva agenda i deriva els dubtes de salut a l’equip.
+- **TrIA.** Tots els perfils poden fer-hi consultes. Coordinació hi té totes les eines; els participants, un assistent que només veu la seva agenda i deriva els dubtes de salut a l’equip.
 
 Cada persona entra amb el seu compte i veu el que li toca: coordinació, responsable de secció, professional o participant. La pantalla d’accés mostra els comptes de demostració; tots fan servir la contrasenya `tandem2027`. Vegeu `docs/api.md` per a la gestió dels comptes.
 

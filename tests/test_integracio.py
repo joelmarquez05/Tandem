@@ -111,7 +111,7 @@ def test_explain_and_reject_stale_plan(client):
     assert client.post(
         "/api/simulacio/rellotge", headers=DEMO, json={"at": "2027-01-31T01:00"}
     ).is_success
-    assert client.post(url + "/aprovar", headers=DEMO, json={}).status_code == 409
+    assert client.post(url + "/aprovar", headers=DEMO, json={"alternativa": "menys_dies"}).status_code == 409
     assert client.get("/api/estat", headers=DEMO).json()["comptes"]["cites"] == 2
 
 

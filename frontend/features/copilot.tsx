@@ -5,22 +5,25 @@ import {
   ArrowUp,
   ArrowUpRight,
   Copy,
-  FileDown,
   Sparkles,
   Square,
-  SlidersHorizontal,
-  Download,
   RotateCcw,
-  Paperclip,
 } from "lucide-react";
-import { Calaix, Boto, avisar, controlCls } from "@/components/ui";
-import { apiSend, API_URL, headers, refrescarTot, useApi } from "@/lib/api";
+import { Calaix, Boto, avisar } from "@/components/ui";
+import { apiGet, apiSend, API_URL, headers, refrescarTot, useApi } from "@/lib/api";
+import {
+  DEMO_E01,
+  DEMO_PROMPTS,
+  ReminderDelivery,
+  reminderDeliveryText,
+  type DemoPrompt,
+  type Reminder,
+  type ReminderChannel,
+} from "./copilot-demo";
 
 type Tool = {
   name: string;
   title: string;
-  description: string;
-  example: Record<string, unknown>;
 };
 type Draft = {
   tipus: string;
@@ -38,15 +41,12 @@ type Draft = {
 };
 type Result = {
   error?: string;
-  patch?: Record<string, unknown>;
   esborrany?: Draft;
   escenari?: { id: string; accio: string };
-  impacte?: { cites_afectades: string[]; participants: string[] };
 };
 type Trace = {
   type: "tool";
   name: string;
-  args: Record<string, unknown>;
   result: Result;
 };
 type Event =
@@ -58,23 +58,23 @@ type Line = {
   traces?: Trace[];
   error?: boolean;
   tokens?: number;
+  demo?: boolean;
+  reminder?: Reminder;
+  sent?: ReminderChannel;
 };
-const stringify = (v: unknown) => JSON.stringify(v, null, 2);
-function downloadText(text: string, filename = "tandem-document.txt") {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
-  link.download = filename;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-}
-function download(v: unknown) {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(
-    new Blob([stringify(v)], { type: "application/json" }),
-  );
-  link.download = "tandem-resultat.json";
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+function waitForDemo(ms: number, signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    signal.throwIfAborted();
+    const timer = window.setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    function onAbort() {
+      window.clearTimeout(timer);
+      reject(signal.reason);
+    }
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
 }
 function Review({ draft }: { draft: Draft }) {
   const days = [
@@ -126,7 +126,7 @@ function Review({ draft }: { draft: Draft }) {
     case "CANCEL_APPOINTMENT":
       return <strong>Cancel·lació de la cita {draft.booking_id}</strong>;
   }
-  return <pre>{stringify(draft)}</pre>;
+  return <p>Incidència de tipus «{draft.tipus}».</p>;
 }
 function TraceView({
   trace,
@@ -164,38 +164,11 @@ function TraceView({
   }
   return (
     <div className="my-2 rounded-xl bg-ruta-clar/60 p-3 text-sm">
-      <details>
-        <summary className="cursor-pointer font-bold text-ruta-fosc">
-          {title} · {r.error ? "Revisa la consulta" : "Veure dades"}
-        </summary>
-        <pre className="my-2 max-h-60 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-white p-2 text-xs">
-          {stringify({ arguments: trace.args, resultat: r })}
-        </pre>
-        <button onClick={() => download(r)} className="flex items-center gap-1">
-          <Download size={14} />
-          Descarrega JSON
-        </button>
-      </details>
+      <p className="font-semibold text-ruta-fosc">{title}</p>
       {r.error && (
         <p role="alert" className="text-conflicte">
-          {r.error}
+          No s’ha pogut completar aquesta acció.
         </p>
-      )}
-      {r.impacte && (
-        <p className="mt-1">
-          {r.impacte.cites_afectades.length} cites afectades ·{" "}
-          {r.impacte.participants.length} participants
-        </p>
-      )}
-      {r.patch && (
-        <button
-          className="mt-2 text-ruta-fosc underline"
-          onClick={() =>
-            download({ patch: r.patch, requires_review: true, applied: false })
-          }
-        >
-          Exporta proposta
-        </button>
       )}
       {ready && (scenario || action) && (
         <div className="mt-3">
@@ -242,16 +215,6 @@ function TraceView({
   );
 }
 
-function toolExample(tool: Tool, path: string) {
-  const [, area, id] = path.split("/");
-  const args = { ...tool.example };
-  if (area === "propostes" && id && "proposta" in args) args.proposta = id;
-  if (area === "incidencies" && id && "incidencia" in args)
-    args.incidencia = id;
-  if (area === "participants" && id && "participant" in args)
-    args.participant = id;
-  return args;
-}
 /** Qui fa servir l’assistent: coordinació hi té totes les eines; la resta, la conversa. */
 export type PerfilCopilot = "coordinacio" | "equip" | "participant";
 
@@ -271,7 +234,7 @@ function prompts(path: string, perfil: PerfilCopilot) {
   const [, area, id] = path.split("/");
   const contextual: Record<string, string> = {
     propostes: id
-      ? `Compara les alternatives de ${id}. Explica la recomanació, les diferències d’espera i els conflictes comprovats.`
+      ? `Compara les alternatives de ${id}. Explica les diferències d’espera i els conflictes comprovats.`
       : "Quines propostes estan pendents de validació?",
     participants: id
       ? `Resum de ${id}, amb disponibilitat i properes cites.`
@@ -295,26 +258,25 @@ export function Copilot({
   open,
   close,
   study,
+  studyId,
   path,
   perfil = "coordinacio",
 }: {
   open: boolean;
   close: () => void;
   study: string;
+  studyId?: string;
   path: string;
   perfil?: PerfilCopilot;
 }) {
   const coord = perfil === "coordinacio";
+  const demoAvailable = coord && studyId === "NEURO-RUTA-02";
   const { data: info, error } = useApi<{ tools: Tool[]; configured: boolean }>(
     open ? "/api/ai/info" : null,
   );
   const [lines, setLines] = useState<Line[]>([]);
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
-  const [tool, setTool] = useState<Tool | null>(null);
-  const [args, setArgs] = useState("");
-  const [plans, setPlans] = useState<unknown[]>([]);
-  const [warning, setWarning] = useState("");
   const cancel = useRef<AbortController | null>(null);
   const log = useRef<HTMLDivElement>(null);
   useEffect(() => () => cancel.current?.abort(), []);
@@ -322,46 +284,75 @@ export function Copilot({
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [lines, open]);
   const titles = new Map(info?.tools.map((t) => [t.name, t.title]));
-  async function send() {
-    if (busy || (!tool && (!q.trim() || !info?.configured))) return;
-    const message = q.trim();
+  const suggestions = demoAvailable ? DEMO_PROMPTS : prompts(path, perfil).map((prompt) => ({ prompt }));
+
+  async function sendDemo(example: DemoPrompt) {
+    if (busy || cancel.current) return;
     const controller = new AbortController();
     cancel.current = controller;
-    const history = lines
-      .filter((x) => !x.error && x.content)
-      .slice(-8)
-      .map((x) => ({ role: x.role, content: x.content.slice(0, 4000) }));
-    setWarning("");
+    const { signal } = controller;
+    const conversation: Line[] = [...lines, { role: "user", content: example.prompt }];
+    const render = (line: Omit<Line, "role">) => setLines([...conversation, { role: "assistant", ...line }]);
     setBusy(true);
-    if (!tool) setQ("");
-    const conversation: Line[] = [
-      ...lines,
-      { role: "user", content: tool ? tool.title : message },
-    ];
+    setQ("");
+    render({ content: "" });
+    try {
+      await waitForDemo(3750, signal);
+      const reminder = example.id === "recordatori"
+        ? await apiGet<Reminder>("/api/ai/demo/recordatori")
+        : undefined;
+      signal.throwIfAborted();
+      const content = reminder?.missatge ?? DEMO_E01;
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        const words = content.match(/\S+\s*/g) ?? [];
+        for (let count = 4; count < words.length; count += 4) {
+          render({ content: words.slice(0, count).join("") });
+          await waitForDemo(65, signal);
+        }
+      }
+      render({ content, demo: true, reminder });
+    } catch (e) {
+      render({
+        content: signal.aborted ? "Consulta aturada." : e instanceof Error ? e.message : "No s’ha pogut obrir la demostració.",
+        error: true,
+      });
+    } finally {
+      setBusy(false);
+      cancel.current = null;
+    }
+  }
+
+  async function send() {
+    const message = q.trim();
+    if (busy || cancel.current || !message || !info?.configured) return;
+    const controller = new AbortController();
+    cancel.current = controller;
+    const turns = lines.filter((x) => !x.error && x.content);
+    const demoAnswer = turns.find((x) => x.demo);
+    const recent = turns.slice(-8);
+    const history = (demoAnswer && !recent.includes(demoAnswer) ? [demoAnswer, ...turns.slice(-7)] : recent)
+      .map((x) => ({
+        role: x.role,
+        content: (x.sent ? x.content + "\n\n" + reminderDeliveryText(x.sent) : x.content).slice(0, 4000),
+      }));
+    setBusy(true);
+    setQ("");
+    const userLine: Line = { role: "user", content: message };
     const traces: Trace[] = [];
     function render(content = "", error = false, tokens?: number) {
-      setLines([
-        ...conversation,
-        { role: "assistant", content, error, tokens, traces: [...traces] },
+      const assistantLine: Line = { role: "assistant", content, error, tokens, traces: [...traces] };
+      setLines((current) => [
+        ...current.slice(0, lines.length),
+        userLine,
+        assistantLine,
       ]);
     }
     render();
     try {
-      if (tool) {
-        const input = JSON.parse(args);
-        const { result } = await apiSend<{ result: Result }>(
-          "POST",
-          "/api/ai/tools/" + tool.name,
-          { args: input, plans },
-        );
-        traces.push({ type: "tool", name: tool.name, args: input, result });
-        render("Consulta local completada.");
-        return;
-      }
       const response = await fetch(API_URL + "/api/ai/chat", {
         method: "POST",
         headers: headers(),
-        body: JSON.stringify({ message, history, plans, page: path }),
+        body: JSON.stringify({ message, history, page: path, demo: Boolean(demoAnswer) }),
         signal: controller.signal,
       });
       if (!response.ok || !response.body) {
@@ -399,7 +390,7 @@ export function Copilot({
         controller.signal.aborted
           ? "Consulta aturada."
           : e instanceof SyntaxError
-            ? "Revisa el format JSON."
+            ? "No s’ha pogut llegir la resposta de l’assistent."
             : e instanceof TypeError
               ? "No hi ha connexió amb l’API."
               : e instanceof Error
@@ -407,26 +398,23 @@ export function Copilot({
                 : "No s’ha pogut completar la consulta.",
         true,
       );
-      if (!tool) setQ(message);
+      setQ(message);
     } finally {
       setBusy(false);
       cancel.current = null;
     }
   }
   return (
-    <Calaix obert={open} tancar={close} titol="Flow AI">
+    <Calaix obert={open} tancar={close} titol="TrIA">
       <div className="copilot">
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span className="font-bold">{coord ? `${study} · GPT-6 Luna` : study}</span>
+          <span className="font-bold">{study}</span>
           <button
             className="flex items-center gap-1"
             disabled={busy}
             onClick={() => {
               setQ("");
-              setTool(null);
-              setPlans([]);
               setLines([]);
-              setWarning("");
             }}
           >
             <RotateCcw size={14} />
@@ -449,16 +437,13 @@ export function Copilot({
                   Pregunta pels teus dies de visita, on has d’anar o com demanar un canvi. Els dubtes de salut, consulta’ls sempre amb l’equip.
                 </p>
               )}
-              {prompts(path, perfil).map((p) => (
+              {suggestions.map((suggestion) => (
                 <button
-                  key={p}
+                  key={suggestion.prompt}
                   className="mb-2 flex w-full items-center justify-between gap-4 rounded-xl border border-linia bg-white p-4 text-left hover:border-ruta"
-                  onClick={() => {
-                    setQ(p);
-                    setTool(null);
-                  }}
+                  onClick={() => "id" in suggestion ? void sendDemo(suggestion) : setQ(suggestion.prompt)}
                 >
-                  {p}
+                  {suggestion.prompt}
                   <ArrowUpRight size={17} className="shrink-0" />
                 </button>
               ))}
@@ -491,8 +476,15 @@ export function Copilot({
                   ? l.content
                       .split(/\*\*([^*]+)\*\*/g)
                       .map((s, k) => (k % 2 ? <strong key={k}>{s}</strong> : s))
-                  : "Analitzant la consulta…"}
+                  : "Preparant la resposta…"}
               </p>
+              {l.reminder && (
+                <ReminderDelivery
+                  reminder={l.reminder}
+                  sent={l.sent}
+                  onSent={(sent) => setLines((current) => current.map((line) => line.reminder === l.reminder ? { ...line, sent } : line))}
+                />
+              )}
               {l.role === "assistant" && l.content && !l.error && !busy && (
                 <div className="mt-2.5 flex flex-wrap items-center gap-3 text-xs text-tinta-2">
                   <button
@@ -506,14 +498,6 @@ export function Copilot({
                     <Copy size={13} aria-hidden="true" />
                     Copia
                   </button>
-                  <button
-                    type="button"
-                    className="inline-flex items-center gap-1 font-semibold text-tinta-2 hover:text-tinta hover:underline"
-                    onClick={() => downloadText(l.content, "tandem-esborrany.txt")}
-                  >
-                    <FileDown size={13} aria-hidden="true" />
-                    Descarrega .txt
-                  </button>
                   {l.tokens && (
                     <small className="ml-auto text-tinta-3">
                       {l.tokens.toLocaleString("ca-ES")} tokens
@@ -526,64 +510,27 @@ export function Copilot({
         </div>
         {error && (
           <p role="alert" className="text-conflicte">
-            No s’han pogut carregar les eines.
+            No s’ha pogut connectar amb l’assistent.
           </p>
         )}
         {info && !info.configured && (
           <p className="text-sm">
             {coord
-              ? "Sense clau d’OpenAI. Les eines locals estan disponibles."
+              ? "L’assistent encara no està configurat en aquest servidor."
               : "L’assistent encara no està configurat en aquest servidor. Mentrestant, pots contactar amb l’equip."}
           </p>
         )}
-        {warning && (
-          <p role="alert" className="text-conflicte">
-            {warning}
-          </p>
-        )}
-        {coord && (
-        <div className="flex items-center gap-2">
-          <SlidersHorizontal size={17} />
-          <select
-            disabled={busy}
-            aria-label="Mode de consulta"
-            className={controlCls}
-            value={tool?.name || ""}
-            onChange={(e) => {
-              const t =
-                info?.tools.find((t) => t.name === e.target.value) || null;
-              setTool(t);
-              setArgs(stringify(t ? toolExample(t, path) : {}));
-            }}
-          >
-            <option value="">
-              Assistent · {info?.tools.length || 0} eines
-            </option>
-            <optgroup label="Proves locals sense consumir tokens">
-              {info?.tools.map((t) => (
-                <option key={t.name} value={t.name}>
-                  {t.title}
-                </option>
-              ))}
-            </optgroup>
-          </select>
-        </div>
-        )}
-        {tool && <p className="text-sm text-tinta-2">{tool.description}</p>}
         <div className="rounded-2xl border border-linia-forta bg-white p-3 focus-within:border-ruta">
           <textarea
-            rows={tool ? 5 : 3}
-            aria-label="Consulta a Flow AI"
+            rows={3}
+            aria-label="Consulta a TrIA"
             maxLength={4000}
             className="w-full resize-none outline-none!"
-            value={tool ? args : q}
+            value={q}
             disabled={busy}
-            onChange={(e) =>
-              tool ? setArgs(e.target.value) : setQ(e.target.value)
-            }
+            onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {
               if (
-                !tool &&
                 e.key === "Enter" &&
                 !e.shiftKey &&
                 !e.nativeEvent.isComposing
@@ -600,62 +547,10 @@ export function Copilot({
                   : "Pregunta per l’assaig o pel protocol…"
             }
           />
-          <div className="flex items-center justify-between gap-2">
-            {!coord ? (
-              <span />
-            ) : plans.length ? (
-              <button onClick={() => setPlans([])}>
-                Treu els plans ({plans.length})
-              </button>
-            ) : (
-              <label className="flex cursor-pointer items-center gap-2 text-sm">
-                <Paperclip size={15} />
-                Adjunta plans JSON
-                <input
-                  type="file"
-                  className="sr-only"
-                  multiple
-                  accept=".json"
-                  disabled={busy}
-                  onChange={async (e) => {
-                    const files = Array.from(e.target.files || []);
-                    e.target.value = "";
-                    if (!files.length) return;
-                    try {
-                      if (
-                        files.length > 2 ||
-                        files.reduce((n, f) => n + f.size, 0) > 30000
-                      )
-                        throw Error();
-                      const values = (
-                        await Promise.all(
-                          files.map(async (f) => JSON.parse(await f.text())),
-                        )
-                      ).flat();
-                      await apiSend("POST", "/api/ai/tools/compara_plans", {
-                        plans: values,
-                        args: {},
-                      });
-                      setPlans(values);
-                      setTool(null);
-                      setWarning("");
-                      setQ(
-                        "Explica els plans adjunts i compara les mètriques.",
-                      );
-                    } catch {
-                      setWarning(
-                        "Calen un o dos plans vàlids de fins a 30 kB en total.",
-                      );
-                    }
-                  }}
-                />
-              </label>
-            )}
+          <div className="flex justify-end">
             <Boto
               variant="principal"
-              disabled={
-                busy ? !!tool : !tool && (!q.trim() || !info?.configured)
-              }
+              disabled={!busy && (!q.trim() || !info?.configured)}
               onClick={() => (busy ? cancel.current?.abort() : void send())}
             >
               {busy ? (
@@ -663,8 +558,6 @@ export function Copilot({
                   <Square size={14} />
                   Atura
                 </>
-              ) : tool ? (
-                "Executa localment"
               ) : (
                 <>
                   <ArrowUp size={16} />
@@ -674,11 +567,9 @@ export function Copilot({
             </Boto>
           </div>
         </div>
-        <p className="text-xs text-tinta-3">
-          {perfil === "participant"
-            ? "Respostes automàtiques amb dades de prova. No substitueixen l’equip de l’estudi."
-            : "Només dades sintètiques. L’assistent usa OpenAI. Cap canvi d’agenda sense validació."}
-        </p>
+        {perfil === "participant" && (
+          <p className="text-xs text-tinta-3">Respostes automàtiques amb dades de prova. No substitueixen l’equip de l’estudi.</p>
+        )}
       </div>
     </Calaix>
   );

@@ -1,86 +1,86 @@
-"""Proves del reinici ràpid de demostració (`GET/POST /api/simulacio/demo`)."""
+"""Proves del reinici al punt d'inici de la demostració."""
 
 from __future__ import annotations
 
-import time
+import json
 
+import pytest
+from config import DATABASE_PATH
 from conftest import login
+from database import db
 from fastapi.testclient import TestClient
 from main import app
-from services import demo, planning
+from services import planning, studies
 
 
-def _wait_demo(client: TestClient, headers: dict[str, str], timeout: float = 60) -> dict:
-    t0 = time.time()
-    while time.time() - t0 < timeout:
-        st = client.get("/api/simulacio/demo", headers=headers).json()
-        if st["estat"] != "preparant":
-            return st
-        time.sleep(0.3)
-    raise TimeoutError("El càlcul del punt d'inici de la demo ha trigat massa")
+PATH = "/api/simulacio/demo"
 
 
 def test_demo_reset_permissions():
     with TestClient(app) as c:
         for user in ("p001", "neuropsicologia", "neurologia"):
-            h = login(c, user)
-            assert c.get("/api/simulacio/demo", headers=h).status_code == 403
-            assert c.post("/api/simulacio/demo", json={"mode": "demo"}, headers=h).status_code == 403
+            headers = login(c, user)
+            assert c.get(PATH, headers=headers).status_code == 403
+            assert c.post(PATH, json={}, headers=headers).status_code == 403
 
 
-def test_demo_reset_lifecycle(monkeypatch):
-    # Limita a un sol participant i estratègia perquè el test sigui ràpid però real.
-    orig_plan = planning.plan_initial
-
-    def fast_plan(participants, strategies, actor, *, on_complete=None):
-        return orig_plan(["P001"], ["equilibrada"], actor, on_complete=on_complete)
-
-    monkeypatch.setattr(planning, "plan_initial", fast_plan)
-
+@pytest.mark.parametrize("body", [{}, {"mode": "inicial"}, {"mode": "demo", "recalcular": True}])
+def test_demo_reset_removes_created_study(demo_catalog, body):
+    sid = "ASSAIG-PROVA"
+    study_db = DATABASE_PATH.with_name(f"{DATABASE_PATH.stem}-{sid}{DATABASE_PATH.suffix}")
     with TestClient(app) as c:
         coord = login(c, "coordinacio")
+        new_study = c.post("/api/cataleg", json={"id": sid, "nom": "Assaig de prova", "cohort": ["P001"]}, headers=coord)
+        assert new_study.status_code == 201, new_study.text
+        assert study_db.is_file()
+        active = {**coord, "X-Estudi": sid}
 
-        # 1. Primera vegada: prepara i desa `snapshot:demo`
-        r = c.post("/api/simulacio/demo", json={"mode": "demo", "recalcular": True}, headers=coord)
-        assert r.status_code == 200, r.text
-        assert r.json()["estat"] == "preparant"
-        st = _wait_demo(c, coord)
-        assert st["estat"] == "llest" and st["preparada"] is True
-        pid = st["proposta_id"]
-        assert pid
+        reset = c.post(PATH, json=body, headers=active)
+        assert reset.status_code == 200, reset.text
+        assert reset.json()["instantani"] is True
+        assert reset.json()["proposta_id"] is None
+        assert c.get(PATH, headers=active).status_code == 200
+        assert c.get("/api/estat", headers=active).status_code == 404
+        assert not study_db.exists()
+        assert [s["id"] for s in c.get("/api/cataleg", headers=coord).json()] == list(studies.DEMO_STUDY_IDS)
+        assert [s["id"] for s in json.loads(demo_catalog.read_text(encoding="utf-8"))] == list(studies.DEMO_STUDY_IDS)
 
-        # 2. Aprova la proposta de demo (simula Bloc 1 de la presentació) i embruta un altre estudi
-        ap = c.post(f"/api/propostes/{pid}/aprovar", json={"motiu": "Prova demo"}, headers=coord)
-        assert ap.status_code == 200, ap.text
-        assert c.get("/api/estat", headers=coord).json()["instantanies"]["pla_validat"] is True
 
-        # Embruta el rellotge d'un assaig secundari
+def test_demo_reset_leaves_all_agendas_to_plan_live(monkeypatch):
+    def unexpected_planning(*args, **kwargs):
+        pytest.fail("El reinici no ha d'iniciar el planificador")
+
+    monkeypatch.setattr(planning, "plan_initial", unexpected_planning)
+    with TestClient(app) as c:
+        coord = login(c, "coordinacio")
         mem = {**coord, "X-Estudi": "MEMORIA-01"}
         assert c.post("/api/simulacio/rellotge", json={"at": "2027-02-05T10:00"}, headers=mem).status_code == 200
 
-        # 3. Segona vegada: reinici instantani des de qualsevol estudi (inclòs MEMÒRIA 01)
-        r2 = c.post("/api/simulacio/demo", json={"mode": "demo"}, headers=mem)
-        assert r2.status_code == 200, r2.text
-        body2 = r2.json()
-        assert body2["estat"] == "llest" and body2["instantani"] is True
-        assert body2["proposta_id"] == pid
+        proposal = {"id": "PR0001", "tipus": "planificacio", "estat": "pendent_validacio"}
+        db.put("proposals", proposal["id"], proposal)
+        db.kv_set("snapshot:demo", {"proposals": [proposal]})
+        db.kv_set("snapshot:demo:proposal_id", proposal["id"])
+        db.kv_set("snapshot:pla_validat", {"proposals": [proposal]})
+        db.kv_set("demo_building_id", proposal["id"])
+        assert c.post("/api/simulacio/rellotge", json={"at": "2027-02-05T10:00"}, headers=coord).status_code == 200
 
-        # Comprova estat net de NEURO-RUTA 02 (proposta pendent de validar i pla_validat net)
-        st_nr = c.get("/api/estat", headers=coord).json()
-        assert st_nr["sim_now"] == "2027-01-31T00:00"
-        assert st_nr["instantanies"]["pla_validat"] is False
-        assert st_nr["comptes"]["propostes_pendents"] == 1
-        assert st_nr["comptes"]["cites"] == 2
+        response = c.post(PATH, json={}, headers=mem)
+        assert response.status_code == 200, response.text
+        assert response.json() == {
+            "estat": "llest", "mode": "demo", "instantani": True,
+            "proposta_id": None, "estudi": "NEURO-RUTA-02",
+        }
+        assert c.get(PATH, headers=coord).json()["proposta_id"] is None
+        assert c.get("/api/propostes", headers=coord).json() == []
+        assert db.kv_get("snapshot:demo") is None
+        assert db.kv_get("demo_building_id") is None
 
-        # Comprova que MEMÒRIA 01 també ha tornat a la data inicial
-        assert c.get("/api/estat", headers=mem).json()["sim_now"] == "2027-01-31T00:00"
-
-        # I la proposta restaurada es pot tornar a validar sense error de revisió!
-        ap2 = c.post(f"/api/propostes/{pid}/aprovar", json={"motiu": "Segona passada"}, headers=coord)
-        assert ap2.status_code == 200, ap2.text
-
-        # 4. Mode `inicial`: deixa tots els assaigs nets sense esborrar la memòria cau de `demo`
-        r3 = c.post("/api/simulacio/demo", json={"mode": "inicial"}, headers=coord)
-        assert r3.status_code == 200, r3.text
-        assert c.get("/api/estat", headers=coord).json()["comptes"]["propostes_pendents"] == 0
-        assert c.get("/api/simulacio/demo", headers=coord).json()["preparada"] is True
+        status = c.get("/api/estat", headers=coord).json()
+        assert status["sim_now"] == "2027-02-01T00:00"
+        assert status["instantanies"]["pla_validat"] is False
+        assert status["comptes"]["propostes_pendents"] == 0
+        assert status["comptes"]["cites"] == 2
+        assert c.get("/api/estat", headers=mem).json()["sim_now"] == status["sim_now"]
+        participants = c.get("/api/participants", headers=coord).json()
+        assert len(participants) == 10
+        assert all(p["pendents_programar"] > 0 for p in participants)

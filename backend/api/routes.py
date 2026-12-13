@@ -106,11 +106,11 @@ def _enrich(bookings: list[dict[str, Any]], world=None) -> list[dict[str, Any]]:
     return out
 
 
-def pending_decisions() -> int:
+def pending_decisions(visible_proposals: list[dict[str, Any]]) -> int:
     """El que espera una decisió humana, comptat com a la pantalla de planificació:
     cada incidència oberta (amb la seva proposta), les propostes soltes i les sol·licituds."""
     incidents = sum(1 for i in db.all("incidents") if i["estat"] in ("oberta", "pendent_validacio", "escalada"))
-    proposals = sum(1 for p in db.all("proposals") if not p.get("incident_id") and p["estat"] in ("pendent_validacio", "calculant"))
+    proposals = sum(1 for p in visible_proposals if not p.get("incident_id") and p["estat"] in ("pendent_validacio", "calculant"))
     requests = sum(1 for r in db.all("requests") if r["estat"] == "pendent")
     return incidents + proposals + requests
 
@@ -121,6 +121,7 @@ def get_state():
     world = state.load_world()
     studies = db.all("studies")
     live = [b for b in world.bookings if b["estat"] in ("confirmada", "proposada", "realitzada")]
+    proposals = planning.visible_proposals()
     return {
         "sim_now": state.sim_now(),
         "zona_horaria": "Europe/Madrid",
@@ -131,9 +132,9 @@ def get_state():
             "recursos": len(world.resources),
             "cites": len(live),
             "incidencies_obertes": sum(1 for i in db.all("incidents") if i["estat"] in ("oberta", "pendent_validacio", "escalada")),
-            "propostes_pendents": sum(1 for p in db.all("proposals") if p["estat"] == "pendent_validacio"),
+            "propostes_pendents": sum(1 for p in proposals if p["estat"] == "pendent_validacio"),
             "sollicituds_pendents": sum(1 for r in db.all("requests") if r["estat"] == "pendent"),
-            "decisions_pendents": pending_decisions(),
+            "decisions_pendents": pending_decisions(proposals),
         },
         "instantanies": {"inicial": db.kv_get("snapshot:inicial") is not None, "pla_validat": db.kv_get("snapshot:pla_validat") is not None},
         "estrategies": [{"id": k, "nom": v["nom"], "descripcio": v["descripcio"]} for k, v in STRATEGIES.items()],
@@ -181,7 +182,6 @@ def reset(body: ResetBody, a: Actor = Depends(actor)):
 
 class DemoResetBody(BaseModel):
     mode: Literal["demo", "inicial"] = "demo"
-    recalcular: bool = False
 
 
 @router.get("/simulacio/demo")
@@ -194,7 +194,7 @@ def get_demo_status(a: Actor = Depends(actor)):
 def reset_demo_state(body: DemoResetBody, a: Actor = Depends(actor)):
     require(a, "coordinacio")
     try:
-        return demo.reset_demo(a.nom, mode=body.mode, recalcular=body.recalcular)
+        return demo.reset_demo(mode=body.mode)
     except ValueError as exc:
         raise _err(exc)
 
@@ -442,7 +442,7 @@ def plan(body: PlanBody, a: Actor = Depends(actor)):
 @router.get("/propostes")
 def list_proposals():
     out = []
-    for p in reversed(db.all("proposals")):
+    for p in reversed(planning.visible_proposals()):
         out.append({k: v for k, v in p.items() if k not in ("alternatives", "traceback")} | {"alternatives": [{k: v for k, v in alt.items() if k in ("id", "nom", "estat", "metriques")} for alt in p.get("alternatives", [])]})
     return out
 
@@ -477,8 +477,10 @@ def _approve(pid: str, body: DecisionBody, a: Actor):
         raise HTTPException(404, "Proposta inexistent")
     if p["estat"] != "pendent_validacio":
         raise HTTPException(409, "La proposta ja no està pendent de validació")
+    if not body.alternativa:
+        raise HTTPException(422, "Tria una alternativa per validar la proposta.")
     try:
-        result = planning.apply_alternative(p, body.alternativa or p["recomanada"], a.nom, body.motiu)
+        result = planning.apply_alternative(p, body.alternativa, a.nom, body.motiu)
     except ValueError as exc:
         raise _err(exc)
     incidents.on_proposal_closed(db.get("proposals", pid), a.nom, approved=True)

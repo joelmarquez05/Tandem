@@ -16,7 +16,7 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable
 
-from config import SOLVER_TIME_LIMIT_S
+from config import ACTIVE_STUDY, SOLVER_TIME_LIMIT_S, STUDIES
 from database import db
 from planner import timeutil as tu
 from planner.engine import STRATEGIES, solve_participant
@@ -26,6 +26,7 @@ from services import state
 from services.status import booking_state
 
 _jobs_lock = threading.Lock()
+_active_jobs: set[str] = set()
 
 
 # --- Mètriques ------------------------------------------------------------------------
@@ -275,7 +276,6 @@ def create_proposal(
     efectes: list[dict[str, Any]] | None = None,
     context: dict[str, Any] | None = None,
     before_bookings: list[dict[str, Any]] | None = None,
-    on_complete: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
     before_bookings = before_bookings if before_bookings is not None else world.bookings
     pid = state.next_id("PR", 4)
@@ -329,21 +329,32 @@ def create_proposal(
                 cur["estat"] = "pendent_validacio" if cur["recomanada"] else "inviable"
                 cur["progres"]["fet"] = total
                 db.put("proposals", pid, cur)
-                if on_complete:
-                    on_complete(cur)
             if cur["estat"] == "inviable":
                 state.audit(actor, "coordinacio", "proposta_inviable", f"proposta {pid}", f"No s'ha trobat cap agenda vàlida per a: {', '.join(participants)}.", refs={"proposal_id": pid, "incident_id": incident_id})
         except Exception as exc:  # pragma: no cover - es mostra a la interfície
-            with _jobs_lock, db.transaction():
-                cur = db.get("proposals", pid)
-                if not cur or cur.get("job_id")!=job_id or cur["estat"]!="calculant":
+            with _jobs_lock, db._lock:
+                if ACTIVE_STUDY.get() not in STUDIES:
                     return
-                cur["estat"] = "error"
-                cur["error"] = f"{exc.__class__.__name__}: {exc}"
-                cur["traceback"] = traceback.format_exc()[-2000:]
-                db.put("proposals", pid, cur)
+                with db.transaction():
+                    cur = db.get("proposals", pid)
+                    if not cur or cur.get("job_id")!=job_id or cur["estat"]!="calculant":
+                        return
+                    cur["estat"] = "error"
+                    cur["error"] = f"{exc.__class__.__name__}: {exc}"
+                    cur["traceback"] = traceback.format_exc()[-2000:]
+                    db.put("proposals", pid, cur)
+        finally:
+            with db._lock:
+                _active_jobs.discard(job_id)
 
-    threading.Thread(target=copy_context().run, args=(job,), daemon=True).start()
+    worker = threading.Thread(target=copy_context().run, args=(job,), daemon=True)
+    with db._lock:
+        _active_jobs.add(job_id)
+        try:
+            worker.start()
+        except RuntimeError:
+            _active_jobs.discard(job_id)
+            raise
     return proposal
 
 
@@ -461,6 +472,12 @@ def invalidate_pending():
 
 
 def reject_proposal(proposal: dict[str, Any], actor: str, motiu: str) -> None:
+    key = _open_initial_key(proposal)
+    if key is not None:
+        for other in db.all("proposals"):
+            if other["id"] != proposal["id"] and _open_initial_key(other) == key:
+                other["estat"] = "obsoleta"
+                db.put("proposals", other["id"], other)
     proposal["estat"] = "rebutjada"
     proposal["rebutjada_per"] = actor
     proposal["motiu"] = motiu
@@ -469,6 +486,43 @@ def reject_proposal(proposal: dict[str, Any], actor: str, motiu: str) -> None:
 
 
 # --- Planificació inicial -------------------------------------------------------------
+def _initial_key(revision: int, clock: str, participants: list[str], strategies: list[str]):
+    return revision, clock, frozenset(participants), frozenset(strategies)
+
+
+def _open_initial_key(proposal: dict[str, Any]):
+    if proposal.get("tipus") != "planificacio" or proposal["estat"] not in ("calculant", "pendent_validacio"):
+        return None
+    return _initial_key(
+        proposal.get("base_revision", 0),
+        proposal.get("base_clock", proposal["creat_at"]),
+        proposal["participants"],
+        proposal["estrategies"],
+    )
+
+
+def _review_priority(proposal: dict[str, Any]) -> int:
+    if proposal["estat"] == "pendent_validacio":
+        return 2
+    return int(proposal.get("job_id") in _active_jobs)
+
+
+def visible_proposals() -> list[dict[str, Any]]:
+    """Mostra una sola proposta oberta per cada planificació equivalent."""
+    with db._lock:
+        plans = {}
+        visible = []
+        for proposal in db.all("proposals"):
+            key = _open_initial_key(proposal)
+            if key is None:
+                visible.append(proposal)
+                continue
+            previous = plans.get(key)
+            if previous is None or _review_priority(proposal) > _review_priority(previous):
+                plans[key] = proposal
+        return sorted([*visible, *plans.values()], key=lambda proposal: proposal["id"])
+
+
 def unscheduled_participants(world: World) -> list[str]:
     out = []
     for pid, p in world.participants.items():
@@ -501,14 +555,22 @@ def plan_initial(
     participants: list[str] | None,
     strategies: list[str],
     actor: str,
-    *,
-    on_complete: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
     world = state.load_world()
     targets = participants or unscheduled_participants(world)
     targets = sorted(targets, key=lambda x: (world.participants[x]["d0_preferit"], x))
     if not targets:
         raise ValueError("Tots els participants ja tenen l'agenda completa")
+    key = _initial_key(db.kv_get("revision", 0), state.sim_now(), targets, strategies)
+    matches = [p for p in db.all("proposals") if _open_initial_key(p) == key]
+    if matches:
+        candidate = max(matches, key=_review_priority)
+        if _review_priority(candidate):
+            return candidate
+        # Un càlcul interromput es pot tornar a iniciar.
+        for proposal in matches:
+            proposal["estat"] = "obsoleta"
+            db.put("proposals", proposal["id"], proposal)
     return create_proposal(
         tipus="planificacio",
         titol=f"Planificació de {len(targets)} participants",
@@ -518,5 +580,4 @@ def plan_initial(
         actor=actor,
         keep_fn=keep_confirmed,
         previous_fn=previous_proposed,
-        on_complete=on_complete,
     )

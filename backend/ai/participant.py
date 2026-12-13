@@ -1,4 +1,4 @@
-"""Flow AI per als participants.
+"""TrIA per als participants.
 
 Només consulta la informació pròpia de la persona que ha iniciat la sessió: les seves
 jornades, les seves sol·licituds i el contacte de l'equip. No veu cap altre participant
@@ -14,7 +14,7 @@ from .tools import Toolkit, tool
 
 registry: dict = {}
 
-SYSTEM = """Ets Flow AI, l'assistent de Tàndem per a les persones que participen a l'assaig {estudi}. Respon sempre en català, amb frases curtes i paraules planeres, com ho faria una persona de l'equip de coordinació.
+SYSTEM = """Ets TrIA, l'assistent de Tàndem per a les persones que participen a l'assaig {estudi}. Respon sempre en català, amb frases curtes i paraules planeres, com ho faria una persona de l'equip de coordinació.
 Parles amb el participant {pid}. Només pots consultar la seva agenda, les seves sol·licituds i el contacte de l'equip amb les eines. No tens accés a cap altra persona.
 Fes servir les eines per obtenir cada data, hora i lloc. No inventis res: si no ho saps, digues-ho i dona el contacte de l'equip.
 No donis consells mèdics, no interpretis resultats i no parlis de medicació ni de símptomes. Per a qualsevol dubte de salut, digues que ho consulti amb l'equip i dona el telèfon i l'horari.

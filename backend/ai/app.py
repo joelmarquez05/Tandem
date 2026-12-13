@@ -14,7 +14,7 @@ from . import agent
 from .study import ROOT, Invalid, Study
 from .tools import Model, Plan, Toolkit, catalog
 
-app = FastAPI(title="Flow AI", version="0.1")
+app = FastAPI(title="TrIA", version="0.1")
 app.add_middleware(
     TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "[::1]"]
 )

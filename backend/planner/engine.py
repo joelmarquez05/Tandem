@@ -487,8 +487,19 @@ def solve_participant(
         return PlanResult(participant_id, "inviable", causes=diagnose(inp, free), solver_status="DOMINI_BUIT")
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = time_limit
-    solver.parameters.num_workers = 4  # deixa CPU lliure per a l'API mentre es calcula
+    # Les estratègies es calculen en paral·lel. Limita la feina de presolució
+    # sobre els dominis discontinus per deixar més temps a la cerca d'una agenda.
+    solver.parameters.num_workers = 2
+    solver.parameters.cp_model_probing_level = 0
     status = solver.Solve(builder.m)
+    wall_time = solver.WallTime()
+    if status == cp_model.UNKNOWN:
+        # Si l'optimització esgota el temps, prioritza trobar una agenda vàlida.
+        solver.parameters.num_workers = 1
+        solver.parameters.linearization_level = 0
+        solver.parameters.stop_after_first_solution = True
+        status = solver.Solve(builder.m)
+        wall_time += solver.WallTime()
     if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         bookings, d0 = builder.extract(solver)
         return PlanResult(
@@ -498,12 +509,12 @@ def solve_participant(
             d0=tu.day_date(d0).isoformat(),
             objective=solver.ObjectiveValue(),
             solver_status=solver.StatusName(status),
-            wall_time=solver.WallTime(),
+            wall_time=wall_time,
         )
     return PlanResult(
         participant_id,
         "inviable",
         causes=diagnose(inp, free),
         solver_status=solver.StatusName(status),
-        wall_time=solver.WallTime(),
+        wall_time=wall_time,
     )

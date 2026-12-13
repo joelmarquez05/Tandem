@@ -54,9 +54,9 @@ const IMATGES_PREDEFINIDES = [
 ] as const;
 
 const PASSOS = [
-  { num: 1, titol: "Identitat" },
+  { num: 1, titol: "Informació bàsica" },
   { num: 2, titol: "Protocol i visites" },
-  { num: 3, titol: "Participants i aspecte" },
+  { num: 3, titol: "Participants" },
 ] as const;
 
 function generarCodi(text: string): string {

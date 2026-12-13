@@ -13,6 +13,8 @@ from config import ACTIVE_STUDY, DATA_DIR, DEFAULT_STUDY, STUDIES, STUDIES_PATH
 from database import db
 from services.importer import _read, import_study
 
+DEMO_STUDY_IDS = (DEFAULT_STUDY, "MEMORIA-01", "HORITZO-03")
+
 _lock = threading.Lock()
 _VALID_ID = re.compile(r"^[A-Z0-9][A-Z0-9-]{1,31}$")
 _VALID_TONES = {"blau", "turquesa", "lila"}
@@ -70,11 +72,41 @@ def creation_options() -> dict[str, Any]:
     }
 
 
-def _persist_studies() -> None:
-    payload = json.dumps(list(STUDIES.values()), ensure_ascii=False, indent=2) + "\n"
+def _persist_studies(*, exclude: str | None = None) -> None:
+    entries = [entry for sid, entry in STUDIES.items() if sid != exclude]
+    payload = json.dumps(entries, ensure_ascii=False, indent=2) + "\n"
     tmp = STUDIES_PATH.with_suffix(".json.tmp")
     tmp.write_text(payload, encoding="utf-8")
     tmp.replace(STUDIES_PATH)
+
+
+def remove_created_studies() -> None:
+    """Elimina els assaigs creats fora del catàleg inicial i les seves dades."""
+    with _lock, db._lock:
+        for study_id in tuple(STUDIES):
+            if study_id in DEMO_STUDY_IDS:
+                continue
+            try:
+                _persist_studies(exclude=study_id)
+                try:
+                    if study_id.upper() == "SESSIONS":
+                        # En un sistema sense distinció de caixa pot compartir el fitxer de sessions.
+                        token = ACTIVE_STUDY.set(study_id)
+                        try:
+                            with db.transaction():
+                                conn = db.connect()
+                                conn.execute("DELETE FROM docs")
+                                conn.execute("DELETE FROM kv")
+                        finally:
+                            ACTIVE_STUDY.reset(token)
+                    else:
+                        db.delete_study_database(study_id)
+                except Exception:
+                    _persist_studies()
+                    raise
+            except OSError as exc:
+                raise ValueError(f"No s'ha pogut eliminar l'assaig «{study_id}».") from exc
+            del STUDIES[study_id]
 
 
 def create_study(data: dict[str, Any]) -> dict[str, Any]:
@@ -87,6 +119,8 @@ def create_study(data: dict[str, Any]) -> dict[str, Any]:
     study_id = slugify_study_id(raw_id or nom)
     if not _VALID_ID.match(study_id):
         raise StudyError("El codi de l'assaig ha de tenir entre 2 i 32 caràcters (lletres, números o guions).")
+    if study_id == "SESSIONS":
+        raise StudyError("El codi «SESSIONS» està reservat.")
 
     origen = (data.get("origen") or "Unitat de Memòria · Sant Pau").strip()[:80]
     if not origen:

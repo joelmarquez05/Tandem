@@ -13,6 +13,7 @@ import { Boto, Buit, Capcalera, Carregant, controlCls, cx, Estat, Panell } from 
 const H0 = 8 * 60;
 const H1 = 20 * 60;
 const SPAN = H1 - H0;
+const NO_DISPONIBLE = "bg-paper-2";
 
 function mins(hhmm: string): number {
   const [h, m] = hhmm.split(":").map(Number);
@@ -23,6 +24,21 @@ function pos(m: number): string {
 }
 function amp(a: number, b: number): string {
   return `${((Math.min(H1, b) - Math.max(H0, a)) / SPAN) * 100}%`;
+}
+
+function horesSenseFranja(franges: Franja[]) {
+  const intervals = franges.map((f) => ({ inici: mins(f.inici), fi: mins(f.fi) })).sort((a, b) => a.inici - b.inici);
+  const buits: { inici: number; fi: number }[] = [];
+  let fiCobert = H0;
+
+  for (const { inici, fi } of intervals) {
+    if (inici >= H1) break;
+    if (fi <= fiCobert || fi <= inici) continue;
+    if (inici > fiCobert) buits.push({ inici: fiCobert, fi: inici });
+    fiCobert = Math.min(fi, H1);
+  }
+  if (fiCobert < H1) buits.push({ inici: fiCobert, fi: H1 });
+  return buits;
 }
 
 export default function PaginaAgenda() {
@@ -208,29 +224,33 @@ function FilaRecurs({
           {recurs.id}, edifici {recurs.edifici}
         </p>
       </div>
-      <div className="relative h-9 rounded-[4px] bg-paper-2/60">
-        {/* Línies d'hora */}
-        {Array.from({ length: 11 }, (_, i) => (
-          <span key={i} className="absolute inset-y-0 border-l border-linia/70" style={{ left: pos(H0 + (i + 1) * 60) }} />
-        ))}
-        {/* Disponibilitat del calendari */}
-        {franges.map((f, i) =>
-          f.estat === "BUSY" ? (
+      <div className="relative h-9">
+        <div className="absolute inset-0 overflow-hidden rounded-[4px] bg-paper-2/60">
+          {horesSenseFranja(franges).map(({ inici, fi }) => (
             <span
-              key={i}
-              title={`Ocupat fora de l'estudi (${f.referencia || "altres activitats"}), ${f.inici}–${f.fi}`}
-              className="ratllat absolute inset-y-0 bg-linia/60"
-              style={{ left: pos(mins(f.inici)), width: amp(mins(f.inici), mins(f.fi)) }}
+              key={`buit-${inici}`}
+              title="El recurs no treballa en aquest horari."
+              className={cx("absolute inset-y-0 cursor-help", NO_DISPONIBLE)}
+              style={{ left: pos(inici), width: amp(inici, fi) }}
             />
-          ) : (
-            <span
-              key={i}
-              title={`${f.estat === "RESERVED" ? "Reservat per a l'estudi" : "Disponible"}, ${f.inici}–${f.fi}`}
-              className={cx("absolute inset-y-0", f.estat === "RESERVED" ? "bg-ruta-clar/70" : "bg-superficie")}
-              style={{ left: pos(mins(f.inici)), width: amp(mins(f.inici), mins(f.fi)) }}
-            />
-          ),
-        )}
+          ))}
+          {franges.map((f, i) => {
+            const ocupat = f.estat === "BUSY";
+            const estat = ocupat ? `Ocupat fora de l'estudi (${f.referencia || "altres activitats"})` : f.estat === "RESERVED" ? "Reservat per a l'estudi" : "Disponible";
+            const color = ocupat ? NO_DISPONIBLE : f.estat === "RESERVED" ? "bg-ruta-clar/70" : "bg-superficie";
+            return (
+              <span
+                key={i}
+                title={`${estat}, ${f.inici}–${f.fi}`}
+                className={cx("absolute inset-y-0", color, ocupat && "cursor-help")}
+                style={{ left: pos(mins(f.inici)), width: amp(mins(f.inici), mins(f.fi)) }}
+              />
+            );
+          })}
+          {Array.from({ length: 11 }, (_, i) => (
+            <span key={`hora-${i}`} aria-hidden="true" className="pointer-events-none absolute inset-y-0 border-l border-linia/70" style={{ left: pos(H0 + (i + 1) * 60) }} />
+          ))}
+        </div>
         {/* Bloquejos per incidència */}
         {bloquejos.map((b) => {
           const a = b.inici.slice(0, 10) < dia ? H0 : mins(b.inici.slice(11, 16));
@@ -286,12 +306,11 @@ function Llegenda() {
         <span className="inline-block h-3 w-5 rounded-[3px] border border-linia bg-superficie" /> Disponible
       </span>
       <span className="flex items-center gap-1.5">
-        <span className="ratllat inline-block h-3 w-5 rounded-[3px] bg-linia/60" /> Ocupat fora de l&apos;estudi
+        <span className={cx("inline-block h-3 w-5 rounded-[3px]", NO_DISPONIBLE)} /> Recurs no disponible
       </span>
       <span className="flex items-center gap-1.5">
         <span className="ratllat-conflicte inline-block h-3 w-5 rounded-[3px]" /> Bloquejat per una incidència
       </span>
-      <span className="text-tinta-3">Sense franja: el recurs no treballa en aquell horari.</span>
     </div>
   );
 }

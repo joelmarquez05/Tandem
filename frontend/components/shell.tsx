@@ -181,11 +181,6 @@ export function BotoSortir({ className }: { className?: string }) {
 function useCopilot() {
   const [obert, setObert] = useState(false);
   const tancar = useCallback(() => setObert(false), []);
-  useEffect(() => {
-    const obrir = () => setObert(true);
-    window.addEventListener("tandem:copilot", obrir);
-    return () => window.removeEventListener("tandem:copilot", obrir);
-  }, []);
   return { obert, obrir: () => setObert(true), tancar };
 }
 
@@ -274,7 +269,7 @@ function StudyShell({ children }: { children: React.ReactNode }) {
             {estat && <Rellotge estat={estat} />}
             <button className="ai-toggle" onClick={chat.obrir}>
               <Sparkles size={17} aria-hidden="true" />
-              Flow AI
+              TrIA
             </button>
             <BotoSortir />
             <button className="mobile-nav" aria-label="Obre la navegació" onClick={() => setMenu(true)}>
@@ -325,10 +320,11 @@ function StudyShell({ children }: { children: React.ReactNode }) {
         {children}
       </main>
       <Copilot
-        key={pathname}
+        key={assaig?.id}
         open={chat.obert}
         close={chat.tancar}
         study={assaig?.nom ?? estat?.protocol.nom ?? ""}
+        studyId={assaig?.id}
         path={pathname}
         perfil={perfil(identitat.rol)}
       />

@@ -13,18 +13,29 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterable
 
-from config import ACTIVE_STUDY, DATABASE_PATH, DEFAULT_STUDY
+from config import ACTIVE_STUDY, DATABASE_PATH, DEFAULT_STUDY, STUDIES
 
 _lock = threading.RLock()
 _connections: dict[str, sqlite3.Connection] = {}
 
 
+class StudyNotFoundError(Exception):
+    pass
+
+
+def _study_path(workspace: str, path: Path = DATABASE_PATH) -> Path:
+    if workspace == DEFAULT_STUDY:
+        return path
+    return path.with_name(f"{path.stem}-{workspace}{path.suffix}")
+
+
 def connect(path: Path = DATABASE_PATH) -> sqlite3.Connection:
     workspace = ACTIVE_STUDY.get()
     with _lock:
+        if workspace not in STUDIES:
+            raise StudyNotFoundError("Estudi desconegut.")
         if workspace not in _connections:
-            if workspace != DEFAULT_STUDY:
-                path = path.with_name(f"{path.stem}-{workspace}{path.suffix}")
+            path = _study_path(workspace, path)
             path.parent.mkdir(parents=True, exist_ok=True)
             _conn = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
             _conn.execute("PRAGMA journal_mode=WAL")
@@ -38,6 +49,14 @@ def connect(path: Path = DATABASE_PATH) -> sqlite3.Connection:
             )
             _connections[workspace] = _conn
         return _connections[workspace]
+
+
+def delete_study_database(study_id: str) -> None:
+    with _lock:
+        connection = _connections.pop(study_id, None)
+        if connection is not None:
+            connection.close()
+        _study_path(study_id).unlink(missing_ok=True)
 
 
 @contextmanager

@@ -21,7 +21,6 @@ export default function PaginaProtocol() {
     <>
       <Capcalera
         titol={`Protocol ${p.nom}`}
-        subtitol={p.descripcio}
         accions={<span className="text-sm text-tinta-2">Versió {p.versio}, importada el {dataHora(p.importat_at)}</span>}
       />
 
