@@ -1,27 +1,29 @@
 # Tàndem
 
-Projecte per a BitsxLaMarató 2026, impulsat pel repte de la Unitat de Memòria de Sant Pau. TrialFlow ajuda l’equip a coordinar assaigs clínics: segueix l’estat de cada participant, programa les visites dins les finestres del protocol i proposa reprogramacions quan hi ha incidències, sempre amb validació humana.
+Tàndem is an intelligent clinical trial coordination platform developed for BitsxLaMarató 2026 in response to a challenge presented by the Memory Unit at Hospital de Sant Pau.
 
-Totes les dades són sintètiques. El prototip no és apte per a decisions clíniques.
+The platform helps clinical teams coordinate clinical trials by tracking each participant’s progress, scheduling visits within protocol-defined time windows, and proposing scheduling alternatives when unexpected events occur, always subject to human validation.
 
-## Què fa
+All data is synthetic. The prototype is not intended for clinical decision-making.
 
-- **Diversos assaigs.** En entrar, el personal tria l’assaig que vol veure. El color i la imatge de l’assaig actiu acompanyen tota la interfície, i es pot canviar en qualsevol moment.
-- **Tauler de coordinació.** Mostra el recorregut de cada participant sobre el calendari de l’estudi, les alertes prioritzades, les properes jornades i l’ocupació dels recursos.
-- **Participants.** Com que cada assaig en té pocs, es mostren com a fitxes amb foto. La fitxa de cada persona separa en pestanyes les visites, la disponibilitat, la informació clínica i l’historial.
-- **Planificació.** Aplega en una sola pantalla el que espera una decisió (propostes, incidències i sol·licituds), la planificació d’agendes i el registre d’imprevistos. Genera agendes que compleixen les regles R01–R12 del protocol amb un model de restriccions (OR-Tools CP-SAT), compara estratègies i deixa validar o rebutjar cada proposta. Quan no hi ha solució, explica per què.
-- **Recursos i capacitat.** Compara la demanda amb l’oferta de cada grup de recursos i avisa del risc de saturació. Cada secció confirma la disponibilitat dels seus recursos (E08).
-- **Portal del participant.** Mostra la propera visita en un llenguatge planer i permet confirmar l’assistència i demanar un canvi (E10).
-- **Registre de visita.** Ofereix plantilles per professional, la revisió dels efectes adversos actius, la medicació i les puntuacions prèvies, i un esborrany del curs clínic per revisar i validar.
-- **TrIA.** Tots els perfils poden fer-hi consultes. Coordinació hi té totes les eines; els participants, un assistent que només veu la seva agenda i deriva els dubtes de salut a l’equip.
+## Features
 
-Cada persona entra amb el seu compte i veu el que li toca: coordinació, responsable de secció, professional o participant. La pantalla d’accés mostra els comptes de demostració; tots fan servir la contrasenya `tandem2027`. Vegeu `docs/api.md` per a la gestió dels comptes.
+- **Multiple trials.** Upon signing in, staff select the clinical trial they want to access. The active trial’s color and image are displayed throughout the interface, and users can switch between trials at any time.
+- **Coordination dashboard.** Displays each participant’s progress along the study timeline, prioritized alerts, upcoming sessions, and resource utilization.
+- **Participants.** Since each trial involves a small number of participants, they are displayed as individual profile cards with photographs. Each participant’s profile is organized into separate tabs for visits, availability, clinical information, and history.
+- **Scheduling and optimization.** Brings together pending decisions (proposals, incidents, and requests), appointment scheduling, and unexpected event reporting in a single interface. Generates schedules that comply with protocol rules R01–R12 using a constraint optimization model (OR-Tools CP-SAT), compares different optimization strategies, and allows users to approve or reject each proposal. When no feasible solution exists, the system explains why.
+- **Resources and capacity.** Compares demand against available capacity for each resource group and warns of potential resource shortages. Each department confirms the availability of its resources (E08).
+- **Participant portal.** Displays upcoming visits in plain language and allows participants to confirm attendance or request rescheduling (E10).
+- **Visit documentation.** Provides templates tailored to each professional role, supports the review of active adverse events, medication, and previous assessment scores, and generates a draft clinical progress note for review and validation.
+- **TrIA.** An AI assistant available to all user roles. Coordinators have access to the full set of tools, while participants have access to an assistant restricted to their own schedule, which redirects health-related questions to the clinical team.
 
-Les imatges dels assaigs i les fotos dels participants es configuren a `frontend/lib/imatges.ts`. Mentre no n’hi ha, es mostra un espai reservat.
+Each user signs in with their own account and accesses functionality according to their role: trial coordinator, department manager, healthcare professional, or participant. The login screen displays the demonstration accounts, all of which use the password `tandem2027`. See `docs/api.md` for account management.
 
-## Posada en marxa
+Trial images and participant photographs are configured in `frontend/lib/imatges.ts`. Placeholders are displayed when images are unavailable.
 
-Cal tenir [uv](https://docs.astral.sh/uv/) i Node.js 20 o posterior. Les dades sintètiques i el protocol de demostració ja venen inclosos a `data/demo/`; també es pot indicar una altra carpeta amb `TRIALFLOW_DATA_DIR`.
+## Getting Started
+
+[uv](https://docs.astral.sh/uv/) and Node.js 20 or later are required. Synthetic data and the demonstration protocol are included in `data/demo/`. An alternative directory can be specified using `TRIALFLOW_DATA_DIR`.
 
 ```bash
 # API (http://localhost:8000)
@@ -29,51 +31,55 @@ cd backend
 uv sync
 uv run uvicorn main:app --reload --port 8000
 
-# Interfície web (http://localhost:3000)
+# Web interface (http://localhost:3000)
 cd frontend
 npm install
 npm run dev
 ```
 
-La primera vegada que s’engega, l’API importa les dades i crea `backend/data/trialflow.db`. Per tornar a començar de zero:
+On the first launch, the API imports the data and creates `backend/data/trialflow.db`. To reset the application:
 
 ```bash
 cd backend && uv run python ../scripts/import_data.py
 ```
 
-### Recorregut de demostració
+### Demonstration Walkthrough
 
-1. Entra com a «Coordinació d’assaigs» i tria NEURO-RUTA 02. A **Planificació**, calcula les alternatives per als participants sense agenda. Revisa-les i valida la que prefereixis.
-2. A la mateixa pantalla, registra un imprevist (per exemple, E01: RM no disponible) i calcula alternatives. Compara-les i aprova’n una.
-3. Abans de provar un altre escenari, torna al pla validat des de la data de **Simulació**, a la franja de l’assaig.
-4. Tanca la sessió i entra com a «Participant P001» per veure el portal i demanar un canvi de cita. Després torna a entrar com a coordinació i gestiona la sol·licitud.
+1. Sign in as «Coordinació d’assaigs» (Trial Coordination) and select NEURO-RUTA 02. Under **Planificació** (Scheduling), generate scheduling alternatives for participants without an assigned schedule. Review the alternatives and approve your preferred option.
+2. On the same screen, report an unexpected event (for example, E01: MRI unavailable) and generate alternative schedules. Compare them and approve one.
+3. Before testing another scenario, return to the approved schedule using the **Simulació** (Simulation) date selector in the trial header.
+4. Sign out and sign in as «Participant P001» to access the participant portal and request an appointment change. Then sign back in as a coordinator to manage the request.
 
-## Proves
+## Testing
 
 ```bash
 cd backend && uv run pytest ../tests -q
 ```
 
-Les proves recorren el flux complet: pla base vàlid, escenaris E01, E02 i E04–E06, registre de visita i sol·licitud del participant.
+The automated tests cover the complete workflow: a valid baseline schedule, scenarios E01, E02, and E04–E06, visit documentation, and participant rescheduling requests.
 
-## Estructura
+## Project Structure
 
-| Directori | Contingut |
+| Directory | Description |
 | --- | --- |
-| `frontend/app/` | Pàgines de la interfície (App Router de Next.js) |
-| `frontend/components/` | Estructura de l’aplicació i components visuals compartits |
-| `frontend/features/` | Peces de cada mòdul: tauler, planificació, incidències, participants, visita i portal |
-| `frontend/lib/`, `frontend/types/` | Client de l’API, format de dates en català, etiquetes i tipus |
-| `backend/api/` | Rutes de l’API (FastAPI) |
-| `backend/database/` | Persistència en SQLite |
-| `backend/planner/` | Model de restriccions, diagnòstic d’inviabilitat i validador independent de regles |
-| `backend/services/` | Importació, planificació, incidències, capacitat, alertes i registre de visites |
-| `backend/protocols/` | Regles i plantilles de cada protocol, en format JSON |
-| `backend/ai/` | Integració amb l’API d’IA (vegeu `docs/ia.md`) |
-| `scripts/` | Importació de dades sintètiques |
-| `tests/` | Proves automatitzades |
-| `docs/` | Contracte de l’API i notes tècniques |
+| `frontend/app/` | Web application pages (Next.js App Router) |
+| `frontend/components/` | Application layout and shared UI components |
+| `frontend/features/` | Individual feature modules: dashboard, scheduling, incidents, participants, visits, and participant portal |
+| `frontend/lib/`, `frontend/types/` | API client, Catalan date formatting, labels, and type definitions |
+| `backend/api/` | API endpoints (FastAPI) |
+| `backend/database/` | SQLite data persistence |
+| `backend/planner/` | Constraint optimization model, infeasibility diagnostics, and independent protocol rule validator |
+| `backend/services/` | Data import, scheduling, incident management, capacity planning, alerts, and visit documentation |
+| `backend/protocols/` | Protocol-specific rules and templates in JSON format |
+| `backend/ai/` | AI API integration (see `docs/ia.md`) |
+| `scripts/` | Synthetic data import scripts |
+| `tests/` | Automated tests |
+| `docs/` | API contract and technical documentation |
 
-La interfície i les comunicacions estan en català (`ca-ES`). El fus horari de referència és `Europe/Madrid`.
+## Localization
 
-El fitxer `.env.example` recull les variables d’entorn. Mantén les credencials al servidor i fora del repositori.
+The user interface and communications are in Catalan (`ca-ES`). The reference time zone is `Europe/Madrid`.
+
+## Environment Configuration
+
+The `.env.example` file lists the required environment variables. Keep credentials on the server and out of the repository.
