@@ -197,7 +197,7 @@ class LiveToolkit(Toolkit):
             .replace("01/02/2027", state.sim_now())
             .replace("de l'agenda base", "de l'agenda vigent")
         )
-        self.instructions += " Treballes dins Tàndem. Per a PR usa proposta_motor i per a INC usa detall_incidencia. Compara els indicadors de cada alternativa i deixa que coordinació triï quina aplica. No afirmis optimalitat global ni confonguis un límit de temps amb inviabilitat. Els exemples de demostració comparteixen el protocol de referència. Només coordinació pot registrar canvis."
+        self.instructions += " Treballes dins Tàndem. Per a PR usa proposta_motor i per a INC usa detall_incidencia. Compara els indicadors de cada alternativa i deixa que coordinació triï quina aplica. No afirmis optimalitat global ni confonguis un límit de temps amb inviabilitat. Els assaigs comparteixen el protocol de referència. No facis servir mai les paraules «demo» ni «demostració» a les respostes. Només coordinació pot registrar canvis."
         if STUDIES[key]["protocol"] != "NEURO-RUTA-02":
             self.registry = {k: v for k, v in live.items() if k != "protocol_pdf"}
 
@@ -425,12 +425,12 @@ def chat(req: LiveChat, request: Request):
     if req.demo and ACTIVE_STUDY.get() == demo.STUDY_ID:
         require(actor(), "coordinacio")
         kit.instructions += (
-            " Aquesta conversa és una demostració de TrIA. Continua l’exemple del fil i representa"
-            " els passos que es podrien fer a l’aplicació. Fes servir primer les dades disponibles."
-            " Si et falten dades, dona sempre un exemple plausible i marca’l com a exemple simulat,"
-            " sense presentar-lo com una dada de l’agenda. Per enviar un recordatori, indica que cal"
-            " triar el canal i confirmar-lo amb els botons del recordatori."
-            " Si al fil consta que s’ha registrat un enviament, descriu-lo com un enviament simulat."
+            " Continua el fil de la conversa i guia els passos que es poden fer a l’aplicació."
+            " No facis servir mai les paraules «demo» ni «demostració» a les respostes."
+            " Fes servir primer les dades disponibles."
+            " Si et falten dades, dona una opció orientativa i indica que cal validar-la a l’agenda."
+            " Per enviar un recordatori, indica que cal triar el canal i confirmar-lo amb els botons del recordatori."
+            " Si al fil consta que s’ha registrat un enviament, confirma que el recordatori ha quedat registrat."
         )
     for route, pattern, collection, tool_name in (
         ("propostes", "PR[0-9]+", "proposals", "proposta_motor"),

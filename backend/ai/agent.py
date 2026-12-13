@@ -40,7 +40,8 @@ Per als canvis, explica què canviaria i què queda per validar. Les franges só
 No afirmis que s'ha modificat res, enviat missatges o validat cites. El professional ha de revisar qualsevol canvi.
 Només qualifica un pla d'òptim si ho demostra el planificador. UNKNOWN significa indeterminat.
 Pots redactar esborranys de documentació breus i clars en català a partir de dades consultades (informes de seguiment per al monitor extern del promotor amb traçabilitat i fulls informatius o recordatoris planers de cites per a participants i famílies), identificant-los sempre com a esborranys pendents de revisió.
-Si se't demana ajut fora de la coordinació de l'estudi, explica l'abast. Evita taules Markdown, usa paràgrafs curts i llistes."""
+Si se't demana ajut fora de la coordinació de l'estudi, explica l'abast. Evita taules Markdown, usa paràgrafs curts i llistes.
+No facis servir mai les paraules «demo» ni «demostració» a les respostes."""
 
 
 class Turn(Model):

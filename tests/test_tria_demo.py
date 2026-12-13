@@ -57,4 +57,5 @@ def test_demo_follow_up_passes_history_and_simulation_instructions(monkeypatch):
         )
         assert response.status_code == 200, response.text
         assert response.json()["history"] == history
-        assert "marca’l com a exemple simulat" in response.json()["instructions"]
+        assert "opció orientativa" in response.json()["instructions"]
+        assert "Aquesta conversa és una demostració" not in response.json()["instructions"]

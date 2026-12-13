@@ -21,7 +21,7 @@ Les imatges dels assaigs i les fotos dels participants es configuren a `frontend
 
 ## Posada en marxa
 
-Cal tenir [uv](https://docs.astral.sh/uv/) i Node.js 20 o posterior. Les dades sintètiques s’han de trobar a `PROJECT_CONTEXT/02_Dades/`; també es pot indicar una altra carpeta amb `TRIALFLOW_DATA_DIR`.
+Cal tenir [uv](https://docs.astral.sh/uv/) i Node.js 20 o posterior. Les dades sintètiques i el protocol de demostració ja venen inclosos a `data/demo/`; també es pot indicar una altra carpeta amb `TRIALFLOW_DATA_DIR`.
 
 ```bash
 # API (http://localhost:8000)

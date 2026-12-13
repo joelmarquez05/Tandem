@@ -313,7 +313,7 @@ export function Copilot({
       render({ content, demo: true, reminder });
     } catch (e) {
       render({
-        content: signal.aborted ? "Consulta aturada." : e instanceof Error ? e.message : "No s’ha pogut obrir la demostració.",
+        content: signal.aborted ? "Consulta aturada." : e instanceof Error ? e.message : "No s’ha pogut completar la consulta.",
         error: true,
       });
     } finally {

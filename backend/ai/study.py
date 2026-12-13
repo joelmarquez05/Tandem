@@ -7,7 +7,13 @@ from datetime import date, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DATA = Path(os.environ.get("TRIALFLOW_DATA_DIR", ROOT / "PROJECT_CONTEXT" / "02_Dades"))
+_DEFAULT_DATA = ROOT / "data" / "demo"
+DATA = Path(
+    os.environ.get(
+        "TRIALFLOW_DATA_DIR",
+        _DEFAULT_DATA if _DEFAULT_DATA.exists() else ROOT / "PROJECT_CONTEXT" / "02_Dades",
+    )
+)
 BASE = "2027-02-01"
 MARGIN = 10
 LIMIT = (

@@ -13,11 +13,11 @@ export type DemoPrompt = (typeof DEMO_PROMPTS)[number];
 export type Reminder = { booking_id: string; missatge: string };
 export type ReminderChannel = "sms" | "la-meva-salut";
 
-export const DEMO_E01 = `En l’**escenari de demostració E01**, el dimarts 2 de febrer de 2027 l’equip de ressonància RM01 queda fora de servei de 09:00 a 13:00.
+export const DEMO_E01 = `En l’**escenari E01**, el dimarts 2 de febrer de 2027 l’equip de ressonància RM01 queda fora de servei de 09:00 a 13:00.
 
 La cita afectada és l’**AP002 de P001**, programada aquell dimarts de 09:00 a 09:50.
 
-Una franja candidata és el **dijous 4 de febrer, de 08:00 a 08:50**, a la sala de ressonància de l’edifici B. És una proposta de la demo. Coordinació ha de validar que encaixa amb la resta de la visita abans de canviar la cita.`;
+Una franja candidata és el **dijous 4 de febrer, de 08:00 a 08:50**, a la sala de ressonància de l’edifici B. Coordinació ha de validar que encaixa amb la resta de la visita abans de canviar la cita.`;
 
 const CHANNELS: Record<ReminderChannel, string> = {
   sms: "SMS",

@@ -31,7 +31,7 @@ class ReminderDelivery(BaseModel):
 def _check_access(a: Actor) -> None:
     require(a, "coordinacio")
     if ACTIVE_STUDY.get() != STUDY_ID:
-        raise HTTPException(404, "La demostració de TrIA és a NEURO-RUTA 02.")
+        raise HTTPException(404, "Aquesta acció de TrIA només està disponible a NEURO-RUTA 02.")
 
 
 def _draft() -> dict[str, str]:

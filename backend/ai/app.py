@@ -27,7 +27,7 @@ def study():
         return Study()
     except (OSError, ValueError, KeyError):
         raise Invalid(
-            "No s'han pogut llegir els CSV. Revisa PROJECT_CONTEXT/02_Dades i reinicia."
+            "No s'han pogut llegir els CSV. Revisa data/demo i reinicia."
         ) from None
 
 

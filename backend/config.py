@@ -15,9 +15,13 @@ DEFAULT_STUDY = next(iter(STUDIES))
 ACTIVE_STUDY = ContextVar("study", default=DEFAULT_STUDY)
 REPO_DIR = BACKEND_DIR.parent
 
-# Dades sintètiques del repte. No formen part del repositori.
+# Dades sintètiques de demostració incloses al repositori (sobreescrivibles amb TRIALFLOW_DATA_DIR).
+_DEFAULT_DATA_DIR = REPO_DIR / "data" / "demo"
 DATA_DIR = Path(
-    os.environ.get("TRIALFLOW_DATA_DIR", REPO_DIR / "PROJECT_CONTEXT" / "02_Dades")
+    os.environ.get(
+        "TRIALFLOW_DATA_DIR",
+        _DEFAULT_DATA_DIR if _DEFAULT_DATA_DIR.exists() else REPO_DIR / "PROJECT_CONTEXT" / "02_Dades",
+    )
 )
 
 # Configuració estructurada de les regles de cada protocol.

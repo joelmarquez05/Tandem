@@ -14,14 +14,17 @@ from .study import ROOT, Invalid, Study, dates, day, lookup, minutes, span
 
 @lru_cache(maxsize=1)
 def protocol():
+    candidates = (
+        ROOT / "data" / "demo" / "NEURO_RUTA_02_protocol.pdf",
+        ROOT / "PROJECT_CONTEXT" / "01_Repte" / "NEURO_RUTA_02_protocol.pdf",
+    )
+    path = next((p for p in candidates if p.exists()), candidates[0])
     try:
-        pdf = PdfReader(
-            ROOT / "PROJECT_CONTEXT" / "01_Repte" / "NEURO_RUTA_02_protocol.pdf"
-        )
+        pdf = PdfReader(path)
         return tuple(page.extract_text() for page in pdf.pages)
     except (OSError, PdfReadError, ValueError):
         raise Invalid(
-            "Revisa el PDF del protocol a PROJECT_CONTEXT/01_Repte."
+            "Revisa el PDF del protocol a data/demo."
         ) from None
 
 

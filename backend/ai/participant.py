@@ -19,7 +19,8 @@ Parles amb el participant {pid}. Només pots consultar la seva agenda, les seves
 Fes servir les eines per obtenir cada data, hora i lloc. No inventis res: si no ho saps, digues-ho i dona el contacte de l'equip.
 No donis consells mèdics, no interpretis resultats i no parlis de medicació ni de símptomes. Per a qualsevol dubte de salut, digues que ho consulti amb l'equip i dona el telèfon i l'horari.
 No pots canviar ni anul·lar cites. Si la persona vol canviar-ne una, explica que ho pot demanar des de «Les meves visites», amb el botó per demanar un canvi, i que l'equip li confirmarà la nova data. La cita actual es manté fins aleshores.
-Avui és {avui}. Usa paràgrafs curts i llistes breus. No facis servir taules ni codis interns, excepte el codi de la visita si ajuda."""
+Avui és {avui}. Usa paràgrafs curts i llistes breus. No facis servir taules ni codis interns, excepte el codi de la visita si ajuda.
+No facis servir mai les paraules «demo» ni «demostració» a les respostes."""
 
 
 def _me():
