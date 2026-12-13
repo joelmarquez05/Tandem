@@ -129,7 +129,7 @@ export function NouAssaig({
   const [error, setError] = useState<string | null>(null);
   const [creant, setCreant] = useState(false);
 
-  const codi = codiManual ?? generarCodi(nom);
+  const codi = generarCodi(codiManual ?? nom);
   const visitesDisponibles = opcions?.visites ?? [
     { id: "S", nom: "Selecció", dia_min: -28, dia_max: -1, obligatoria: true },
     { id: "B", nom: "Basal", dia_min: -2, dia_max: 2, obligatoria: true },
@@ -320,7 +320,7 @@ export function NouAssaig({
                   {(id) => (
                     <input
                       id={id}
-                      autoFocus
+                      data-autofocus
                       placeholder="Ex. COGNICIÓ 04"
                       value={nom}
                       onChange={(e) => setNom(e.target.value)}
@@ -334,8 +334,11 @@ export function NouAssaig({
                     <input
                       id={id}
                       placeholder="COGNICIO-04"
-                      value={codi}
-                      onChange={(e) => setCodiManual(generarCodi(e.target.value))}
+                      value={codiManual ?? codi}
+                      onChange={(e) => setCodiManual(e.target.value)}
+                      onBlur={(e) => {
+                        if (codiManual !== null) setCodiManual(generarCodi(e.target.value));
+                      }}
                       className={cx(controlCls, "font-mono uppercase")}
                     />
                   )}

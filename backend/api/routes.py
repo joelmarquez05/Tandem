@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import re
 from datetime import date, time, timedelta
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from config import ACTIVE_STUDY
 from database import db
 from planner import timeutil as tu
 from planner.engine import STRATEGIES
@@ -219,6 +221,59 @@ def get_protocol(protocol_id: str):
 
 
 # --- Participants ------------------------------------------------------------------------
+class ParticipantDemoBody(BaseModel):
+    d0_preferit: str
+    dies: list[int] = Field(default_factory=lambda: [1, 2, 3, 4, 5], min_length=1, max_length=5)
+    franja: Literal["flexible", "mati", "tarda"] = "flexible"
+    acompanyant_nps: bool = False
+
+
+_FRANGES_PARTICIPANT = {
+    "flexible": ("08:00", "18:00", "Horari flexible"),
+    "mati": ("08:00", "13:00", "Matí"),
+    "tarda": ("13:00", "18:00", "Tarda"),
+}
+
+
+@router.post("/participants", status_code=201)
+def create_demo_participant(body: ParticipantDemoBody, a: Actor = Depends(actor)):
+    require(a, "coordinacio")
+    d0 = _date(body.d0_preferit)
+    days = sorted(set(body.dies))
+    if len(days) != len(body.dies) or any(day < 1 or day > 5 for day in days):
+        raise HTTPException(422, "Tria dies laborables sense repetir-los.")
+    start, end, preference = _FRANGES_PARTICIPANT[body.franja]
+
+    with db.transaction():
+        today = date.fromisoformat(state.sim_now()[:10])
+        if d0 < today:
+            raise HTTPException(422, "La data basal preferida ha de ser igual o posterior a la data de simulació.")
+        # Els codis P001–P010 pertanyen a la cohort de referència, també en assaigs amb una cohort reduïda.
+        used = [int(match[1]) for p in db.all("participants") if (match := re.fullmatch(r"P([0-9]+)", p["id"]))]
+        pid = f"P{max(10, max(used, default=0)) + 1:03d}"
+        participant = {
+            "id": pid,
+            "study_id": ACTIVE_STUDY.get(),
+            "d0_preferit": d0.isoformat(),
+            "d0_min": max(today, d0 - timedelta(days=2)).isoformat(),
+            "d0_max": (d0 + timedelta(days=3)).isoformat(),
+            "accepta_tau": False,
+            "elegible_tau": False,
+            "max_min_actius_dia": 240,
+            "estat_dataset": "SCREENING_PENDING",
+            "acompanyant_nps": body.acompanyant_nps,
+            "preferencia": preference,
+            "disponibilitat": [{"dia_setmana": day, "inici": start, "fi": end} for day in days],
+            "retards_informe": {},
+            "historial_tau": [],
+        }
+        db.put("participants", pid, participant)
+        db.kv_set("revision", db.kv_get("revision", 0) + 1)
+        planning.invalidate_pending()
+        state.audit(a.nom, a.rol, "alta_participant", f"participant {pid}", f"Participant de demo {pid} afegit a l'assaig.", refs={"participant_id": pid})
+        return {"id": pid}
+
+
 @router.get("/participants")
 def list_participants():
     world = state.load_world()

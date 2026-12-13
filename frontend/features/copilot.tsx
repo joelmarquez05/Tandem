@@ -498,7 +498,7 @@ export function Copilot({
                     <Copy size={13} aria-hidden="true" />
                     Copia
                   </button>
-                  {l.tokens && (
+                  {perfil !== "participant" && l.tokens && (
                     <small className="ml-auto text-tinta-3">
                       {l.tokens.toLocaleString("ca-ES")} tokens
                     </small>

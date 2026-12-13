@@ -1,22 +1,27 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Buit, Capcalera, Carregant, ErrorCaixa, cx } from "@/components/ui";
+import { Boto, Buit, Capcalera, Carregant, ErrorCaixa, cx } from "@/components/ui";
+import { NouParticipant } from "@/features/participants/NouParticipant";
 import { TargetaParticipant } from "@/features/participants/Targeta";
 import { alertesDe } from "@/features/participants/format";
 import s from "@/features/participants/participants.module.css";
-import { useApi } from "@/lib/api";
+import { refrescarTot, useApi } from "@/lib/api";
 import { FASE } from "@/lib/etiquetes";
 import { plural } from "@/lib/format";
+import { useIdentitat } from "@/lib/rol";
 import type { Alerta, EstatGeneral, Fase, ParticipantResum } from "@/types/api";
 
 type Filtre = "totes" | Fase;
 
 export default function ParticipantsPage() {
+  const { identitat } = useIdentitat();
   const { data, error, isLoading } = useApi<ParticipantResum[]>("/api/participants");
   const { data: estat } = useApi<EstatGeneral>("/api/estat");
   const { data: alertes } = useApi<Alerta[]>("/api/alertes");
   const [filtre, setFiltre] = useState<Filtre>("totes");
+  const [creant, setCreant] = useState(false);
 
   const comptes = useMemo(() => {
     const c: Partial<Record<Fase, number>> = {};
@@ -29,7 +34,16 @@ export default function ParticipantsPage() {
 
   return (
     <>
-      <Capcalera titol="Participants" subtitol={data ? resum(data, alertes) : undefined} />
+      <Capcalera
+        titol="Participants"
+        subtitol={data ? resum(data, alertes) : undefined}
+        accions={identitat.rol === "coordinacio" && (
+          <Boto variant="principal" disabled={!avui} onClick={() => setCreant(true)}>
+            <Plus size={16} aria-hidden="true" />
+            Nou participant
+          </Boto>
+        )}
+      />
 
       {/* Els filtres només ajuden si hi ha participants en més d'una fase */}
       {fases.length > 1 && (
@@ -66,6 +80,14 @@ export default function ParticipantsPage() {
             </li>
           ))}
         </ul>
+      )}
+
+      {creant && avui && (
+        <NouParticipant avui={avui} tancar={() => setCreant(false)} onCreat={() => {
+          setCreant(false);
+          setFiltre("totes");
+          void refrescarTot();
+        }} />
       )}
     </>
   );

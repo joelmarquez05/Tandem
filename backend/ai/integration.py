@@ -36,7 +36,24 @@ def snapshot():
     now = state.sim_now()
     data.today = now[:10]
     data.current_minute = minutes(now[11:16])
-    data.people = {pid: {**data.people[pid], "study_id": key} for pid in w.participants}
+    people = {}
+    for pid, participant in w.participants.items():
+        row = data.people.get(pid)
+        if row is None:
+            row = {
+                "participant_id": pid,
+                "d0_preferit": participant["d0_preferit"],
+                "d0_min": participant["d0_min"],
+                "d0_max": participant["d0_max"],
+                "accepta_tau": "YES" if participant["accepta_tau"] else "NO",
+                "elegible_tau": "YES" if participant["elegible_tau"] else "NO",
+                "max_min_actius_dia": str(participant["max_min_actius_dia"]),
+                "estat": participant["estat_dataset"],
+                "acompanyant_nps": "YES" if participant["acompanyant_nps"] else "NO",
+                "preferencia": participant["preferencia"],
+            }
+        people[pid] = {**row, "study_id": key}
+    data.people = people
     data.availability = {
         pid: [
             {

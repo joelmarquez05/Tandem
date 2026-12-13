@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { forwardRef, useEffect, useId, useRef, useState } from "react";
+import { forwardRef, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import type { To } from "@/lib/etiquetes";
 
 export function cx(...parts: (string | false | null | undefined)[]): string {
@@ -200,17 +200,22 @@ export const controlCls =
 /* --- Diàleg lateral ---------------------------------------------------------------------- */
 export function Calaix({ obert, tancar, titol, children, amplada = "max-w-xl" }: { obert: boolean; tancar: () => void; titol: string; children: React.ReactNode; amplada?: string }) {
   const ref = useRef<HTMLDivElement>(null);
+  const tancarAmbEscape = useEffectEvent(tancar);
   useEffect(() => {
-    if (!obert) return;
+    const calaix = ref.current;
+    if (!obert || !calaix) return;
     const prev = document.activeElement as HTMLElement | null;
-    ref.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && tancar();
+    const focusInicial = calaix.querySelector<HTMLElement>("[data-autofocus]") ?? calaix;
+    focusInicial.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") tancarAmbEscape();
+    };
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
-      prev?.focus();
+      if (prev?.isConnected) prev.focus();
     };
-  }, [obert, tancar]);
+  }, [obert]);
   if (!obert) return null;
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
