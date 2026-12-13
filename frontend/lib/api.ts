@@ -94,9 +94,9 @@ export function useApi<T>(path: string | null, config?: SWRConfiguration<T>) {
   );
 }
 
-/** Revalida totes les lectures després d'un canvi: l'estat és molt interconnectat. */
+/** Revalida totes les lectures després d'un canvi sense buidar les dades actuals. */
 export function refrescarTot() {
-  return globalMutate(() => true, undefined, { revalidate: true });
+  return globalMutate(() => true);
 }
 
 /** Buida la memòria de lectures, per exemple en tancar la sessió. */

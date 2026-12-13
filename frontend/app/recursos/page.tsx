@@ -288,7 +288,7 @@ function Seccio({ seccio, recursos, avui, pot, coord }: { seccio: string; recurs
             </Boto>
           )}
           {pot && !obert && (
-            <Boto mida="sm" variant={pendents > 0 ? "principal" : "secundari"} onClick={() => setObert(true)}>
+            <Boto type="button" mida="sm" variant={pendents > 0 ? "principal" : "secundari"} onClick={() => setObert(true)}>
               Confirmar la secció
             </Boto>
           )}
@@ -314,6 +314,7 @@ function FormConfirmar({ recursos, avui, tancar }: { recursos: Recurs[]; avui: s
       className="flex flex-wrap items-end gap-3 border-t border-linia bg-paper/50 px-5 py-3"
       onSubmit={async (e) => {
         e.preventDefault();
+        if (desant) return;
         setDesant(true);
         setError(null);
         try {
@@ -333,10 +334,10 @@ function FormConfirmar({ recursos, avui, tancar }: { recursos: Recurs[]; avui: s
         <input type="date" min={avui} value={fins} onChange={(e) => setFins(e.target.value)} className={cx(controlCls, "w-auto!")} required />
       </label>
       <div className="flex gap-2">
-        <Boto variant="principal" carregant={desant}>
+        <Boto type="submit" variant="principal" carregant={desant} disabled={desant}>
           Confirmar {plural(recursos.length, "recurs", "recursos")}
         </Boto>
-        <Boto type="button" variant="fantasma" onClick={tancar}>
+        <Boto type="button" variant="fantasma" disabled={desant} onClick={tancar}>
           Cancel·lar
         </Boto>
       </div>
